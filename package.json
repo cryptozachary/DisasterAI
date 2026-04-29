@@ -1,0 +1,30 @@
+{
+  "name": "disasterai",
+  "version": "0.1.0",
+  "description": "AI-powered rescue call service — get yourself out of any situation.",
+  "main": "server.js",
+  "scripts": {
+    "dev": "nodemon server.js",
+    "start": "node server.js",
+    "seed": "node scripts/seed.js",
+    "test": "node --test \"tests/*.test.js\""
+  },
+  "author": "Zach Lipscomb",
+  "license": "MIT",
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "connect-mongo": "^5.1.0",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.4.0",
+    "express-session": "^1.18.0",
+    "mongoose": "^8.5.1",
+    "node-cron": "^3.0.3",
+    "openai": "^4.52.3",
+    "twilio": "^5.3.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
+  }
+}

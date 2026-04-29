@@ -1,0 +1,33 @@
+<%- include('../partials/head', { title: 'Verify phone' }) %>
+<%- include('../partials/nav') %>
+<main class="form-wrap">
+  <h1>Verify your phone</h1>
+  <% if (error) { %><div class="error"><%= error %></div><% } %>
+
+  <% if (step === 'phone') { %>
+    <p>We'll send a one-time code to confirm this is your number.</p>
+    <form method="post" action="/auth/verify-phone/start">
+      <label>Phone number
+        <input type="tel" name="phone" required placeholder="+15551234567"
+               inputmode="tel" autocomplete="tel" />
+      </label>
+      <button class="btn-primary" type="submit">Send code</button>
+    </form>
+  <% } else { %>
+    <p>We sent a code to <strong><%= phone %></strong>.</p>
+    <form method="post" action="/auth/verify-phone/check">
+      <label>Code
+        <input type="text" name="code" required class="otp-input"
+               inputmode="numeric" pattern="[0-9]*" maxlength="6"
+               autocomplete="one-time-code"
+               enterkeyhint="done" autofocus />
+      </label>
+      <button class="btn-primary" type="submit">Verify</button>
+    </form>
+    <form method="post" action="/auth/verify-phone/start" style="margin-top:14px">
+      <input type="hidden" name="phone" value="<%= phone %>" />
+      <button class="link-btn" type="submit">Resend code</button>
+    </form>
+  <% } %>
+</main>
+<%- include('../partials/foot') %>

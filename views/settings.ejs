@@ -1,0 +1,181 @@
+<%- include('partials/head', { title: 'Settings' }) %>
+<%- include('partials/nav') %>
+<main class="wrap">
+  <section class="card">
+    <div class="row-between row-wrap gap-8">
+      <h1 style="margin:0">Settings</h1>
+      <div class="actions">
+        <a class="link-btn" href="/analytics">Analytics →</a>
+        <a class="link-btn" href="/privacy">Privacy →</a>
+      </div>
+    </div>
+
+    <form id="settings-form">
+      <fieldset class="field-group">
+        <legend>Behavior</legend>
+        <label>Default scenario (used when you tap "Call me now")
+          <select name="defaultScenarioId">
+            <option value="">— none —</option>
+            <% scenarios.forEach(function(s){ %>
+              <option value="<%= s._id %>" <%= (user.defaultScenarioId && s._id.toString() === user.defaultScenarioId.toString()) ? 'selected' : '' %>><%= s.name %></option>
+            <% }) %>
+          </select>
+        </label>
+        <label>Preferred rescue voice (applied mid-call; scenario opener still uses its own voice)
+          <select name="preferredVoicePreset">
+            <option value="">— Use scenario default —</option>
+            <% (voicePresets || []).forEach(function(v){ %>
+              <option value="<%= v.id %>" <%= (user.preferredVoicePreset === v.id) ? 'selected' : '' %>><%= v.label %></option>
+            <% }) %>
+          </select>
+        </label>
+      </fieldset>
+
+      <fieldset class="field-group">
+        <legend>Safety</legend>
+        <label>Voice safeword (say this during any rescue call to silently trigger panic + alert contacts)
+          <input name="panicSafeword" value="<%= user.panicSafeword || '' %>" maxlength="40" placeholder="e.g. pineapple pizza" />
+        </label>
+        <label class="checkbox-row mt-3">
+          <input type="checkbox" name="shakeToPanic" id="shake-toggle" <%= user.shakeToPanic ? 'checked' : '' %> />
+          <span>Shake phone to trigger panic (opt-in; needs motion permission on iOS)</span>
+        </label>
+        <button type="button" id="shake-perm" class="btn-secondary mt-2" style="display:none">Grant motion permission</button>
+        <label class="checkbox-row mt-3">
+          <input type="checkbox" name="discreetMode" <%= user.discreetMode ? 'checked' : '' %> />
+          <span>Discreet mode by default (panic vibrates silently + shows fake lockscreen)</span>
+        </label>
+      </fieldset>
+
+      <fieldset class="field-group">
+        <legend>Data &amp; recording</legend>
+        <label class="checkbox-row">
+          <input type="checkbox" name="allowRecording" <%= user.allowRecording ? 'checked' : '' %> />
+          <span>Record rescue calls (you'll be able to play them back in history)</span>
+        </label>
+        <p class="disclaimer">Call recording laws vary by state/country. You are responsible for compliance.</p>
+        <label>Auto-delete history after (days — 0 = keep forever)
+          <input type="number" name="retentionDays" value="<%= user.retentionDays || 0 %>" min="0" max="3650" />
+        </label>
+      </fieldset>
+
+      <fieldset class="field-group">
+        <legend>Developer</legend>
+        <label>Outbound webhook URL (https, receives signed POSTs on panic/rescue events)
+          <input name="webhookUrl" type="url" value="<%= user.webhookUrl || '' %>" maxlength="500" placeholder="https://hooks.example.com/disasterai" />
+        </label>
+        <label>Webhook secret (used to sign payloads with HMAC-SHA256)
+          <input name="webhookSecret" value="<%= user.webhookSecret || '' %>" maxlength="100" placeholder="any random string" />
+        </label>
+      </fieldset>
+
+      <button class="btn-primary mt-4" type="submit">Save</button>
+      <span class="status" id="settings-status"></span>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Usage this month</h2>
+    <div id="usage-box" class="muted">Loading…</div>
+  </section>
+
+  <section class="card">
+    <h2>Test call</h2>
+    <p class="muted">Places a 10-second test call to <%= user.phone || 'your phone' %>.</p>
+    <button class="btn-secondary" id="test-call">Place test call</button>
+    <span class="status" id="test-status"></span>
+  </section>
+
+  <section class="card">
+    <h2>Your data</h2>
+    <p class="muted">Export everything we store about you as JSON, or permanently delete your account and all associated data.</p>
+    <div class="actions mt-2">
+      <a class="btn-secondary" href="/api/me/export">Download export (JSON)</a>
+      <button type="button" class="btn-secondary danger-text" id="delete-account-btn">Delete my account…</button>
+    </div>
+    <span class="status" id="delete-status"></span>
+  </section>
+</main>
+<script>
+  document.getElementById('settings-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const body = {
+      defaultScenarioId: fd.get('defaultScenarioId') || '',
+      panicSafeword: fd.get('panicSafeword') || '',
+      allowRecording: fd.get('allowRecording') === 'on',
+      discreetMode: fd.get('discreetMode') === 'on',
+      shakeToPanic: fd.get('shakeToPanic') === 'on',
+      preferredVoicePreset: fd.get('preferredVoicePreset') || '',
+      retentionDays: parseInt(fd.get('retentionDays') || '0', 10) || 0,
+      webhookUrl: fd.get('webhookUrl') || '',
+      webhookSecret: fd.get('webhookSecret') || '',
+    };
+    const r = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (r.ok) window.DA.toast('Settings saved.', { type: 'success' });
+    else window.DA.toast('Could not save.', { type: 'error' });
+  });
+
+  (function () {
+    var toggle = document.getElementById('shake-toggle');
+    var permBtn = document.getElementById('shake-perm');
+    var needsPerm = typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function';
+    function refresh() { permBtn.style.display = toggle.checked && needsPerm ? 'inline-block' : 'none'; }
+    toggle.addEventListener('change', refresh);
+    refresh();
+    permBtn.addEventListener('click', async function () {
+      try {
+        var r = await DeviceMotionEvent.requestPermission();
+        permBtn.textContent = r === 'granted' ? 'Motion permission granted ✓' : 'Permission denied';
+      } catch (e) { permBtn.textContent = 'Request failed'; }
+    });
+  })();
+
+  (async function () {
+    try {
+      const r = await fetch('/api/me/usage');
+      if (!r.ok) return;
+      const u = await r.json();
+      const box = document.getElementById('usage-box');
+      if (!box) return;
+      box.innerHTML =
+        'Calls: ' + u.calls + ' / ' + u.caps.calls + ' · ' +
+        'SMS: ' + u.sms + ' / ' + u.caps.sms + ' · ' +
+        'AI turns: ' + u.aiTurns + ' / ' + u.caps.aiTurns +
+        ' <span class="muted">(month ' + u.month + ')</span>';
+    } catch (e) {}
+  })();
+
+  document.getElementById('delete-account-btn').addEventListener('click', async function () {
+    var ok = await window.DA.confirm({
+      title: 'Delete your account?',
+      body: 'This permanently deletes your account, history, scenarios, contacts, and any saved memories. This cannot be undone.',
+      confirmLabel: 'Yes, delete everything',
+      cancelLabel: 'Keep my account',
+      danger: true,
+    });
+    if (!ok) return;
+    var r = await fetch('/api/me/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm: 'delete' }),
+    });
+    var data = await r.json().catch(function () { return {}; });
+    var status = document.getElementById('delete-status');
+    if (r.ok && data.ok) { status.textContent = 'Deleted. Redirecting…'; setTimeout(function () { location.href = '/'; }, 1000); }
+    else { window.DA.toast(data.error || 'Could not delete.', { type: 'error' }); }
+  });
+
+  document.getElementById('test-call').addEventListener('click', async () => {
+    const status = document.getElementById('test-status');
+    status.textContent = 'Calling…';
+    const r = await fetch('/api/settings/test-call', { method: 'POST' });
+    const data = await r.json();
+    status.textContent = r.ok ? 'Test call placed.' : (data.error || 'Failed');
+  });
+</script>
+<%- include('partials/foot') %>

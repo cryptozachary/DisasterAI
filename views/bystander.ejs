@@ -1,0 +1,98 @@
+<%- include('partials/head', { title: 'Panic alert' }) %>
+<main class="wrap">
+  <section class="card">
+    <h1>Panic alert from <%= ownerName %></h1>
+    <% if (alreadyResolved) { %>
+      <div class="not-911" role="note" style="background:#13391a;border-color:#2a7a3d">
+        <strong>Resolved.</strong>
+        <span class="muted" style="flex:1"><%= ownerName %> has been marked safe. No further action needed.</span>
+      </div>
+    <% } else { %>
+      <div class="not-911" role="note">
+        <strong>Not 911.</strong>
+        <span class="muted" style="flex:1">DisasterAI is not emergency services. If they may be in immediate danger, call 911.</span>
+        <a href="tel:911" aria-label="Call 911">Call 911</a>
+      </div>
+      <p>You can see their live location below. Let them know you saw this:</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0">
+        <button class="btn-primary" data-action="on-the-way" style="flex:1;min-width:140px">I'm on my way</button>
+        <button class="btn-secondary" data-action="marked-safe" style="flex:1;min-width:140px">Mark them safe</button>
+      </div>
+      <label style="display:block;margin:8px 0">Your name (optional — sent to <%= ownerName %>)
+        <input id="name" maxlength="40" placeholder="e.g. Alex" />
+      </label>
+      <div id="status" class="status"></div>
+    <% } %>
+
+    <h2 style="margin-top:24px">Live location</h2>
+    <div id="loc-status" class="muted">Loading…</div>
+    <div id="map-wrap" style="margin-top:12px"></div>
+    <p class="muted" id="lastping"></p>
+
+    <p class="disclaimer" style="margin-top:24px">This link is short-lived and only shared with <%= ownerName %>'s trusted contacts.</p>
+  </section>
+</main>
+<script>
+  var bystanderToken = <%- JSON.stringify(bystanderToken) %>;
+  var shareToken = <%- JSON.stringify(shareToken) %>;
+
+  async function refreshLoc() {
+    if (!shareToken) {
+      document.getElementById('loc-status').textContent = 'No live location available.';
+      return;
+    }
+    try {
+      var r = await fetch('/api/location-share/' + shareToken);
+      if (!r.ok) {
+        document.getElementById('loc-status').textContent = 'Live location expired or ended.';
+        return;
+      }
+      var data = await r.json();
+      var s = document.getElementById('loc-status');
+      var wrap = document.getElementById('map-wrap');
+      var last = document.getElementById('lastping');
+      if (data.status === 'ended') {
+        s.textContent = 'The share has ended — they may have checked in safe.';
+      } else if (data.lat && data.lng) {
+        s.innerHTML = 'Last known: ' + data.lat.toFixed(5) + ', ' + data.lng.toFixed(5) +
+          ' · <a href="https://maps.google.com/?q=' + data.lat + ',' + data.lng + '" target="_blank">Open in Maps</a>';
+        var bbox = [data.lng - 0.003, data.lat - 0.002, data.lng + 0.003, data.lat + 0.002].join(',');
+        wrap.innerHTML = '<iframe width="100%" height="280" style="border:1px solid #242832;border-radius:8px" src="https://www.openstreetmap.org/export/embed.html?bbox=' + bbox + '&layer=mapnik&marker=' + data.lat + ',' + data.lng + '"></iframe>';
+      } else {
+        s.textContent = 'No location ping yet.';
+      }
+      if (data.lastPingAt) last.textContent = 'Last updated: ' + new Date(data.lastPingAt).toLocaleString();
+    } catch (e) {}
+  }
+
+  refreshLoc();
+  setInterval(refreshLoc, 15000);
+
+  Array.prototype.forEach.call(document.querySelectorAll('button[data-action]'), function (b) {
+    b.addEventListener('click', async function () {
+      var action = b.getAttribute('data-action');
+      var name = (document.getElementById('name') || {}).value || '';
+      var status = document.getElementById('status');
+      Array.prototype.forEach.call(document.querySelectorAll('button[data-action]'), function (x) { x.disabled = true; });
+      status.textContent = 'Sending…';
+      try {
+        var r = await fetch('/bystander/' + bystanderToken + '/respond', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: action, name: name }),
+        });
+        var data = await r.json();
+        if (r.ok && data.ok) {
+          status.textContent = action === 'marked-safe' ? 'Thank you. Marked safe.' : 'Response sent.';
+        } else {
+          status.textContent = data.error || 'Failed — try again.';
+          Array.prototype.forEach.call(document.querySelectorAll('button[data-action]'), function (x) { x.disabled = false; });
+        }
+      } catch (e) {
+        status.textContent = 'Network error.';
+        Array.prototype.forEach.call(document.querySelectorAll('button[data-action]'), function (x) { x.disabled = false; });
+      }
+    });
+  });
+</script>
+<%- include('partials/foot') %>

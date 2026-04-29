@@ -1,0 +1,59 @@
+<%- include('partials/head', { title: 'History' }) %>
+<%- include('partials/nav') %>
+<main class="wrap">
+  <section class="card">
+    <h1>Rescue history</h1>
+    <% if (!logs.length) { %>
+      <div class="empty">
+        <span class="empty-icon">📜</span>
+        <p>No rescues yet.</p>
+        <a class="btn-secondary" href="/dashboard">Place a rescue call</a>
+      </div>
+    <% } else { %>
+      <ul class="list">
+        <% logs.forEach(function(l){ %>
+          <li>
+            <div>
+              <a href="/history/<%= l.callSid %>">
+                <strong><%= l.scenarioId ? l.scenarioId.name : 'Scenario' %></strong>
+              </a>
+              <div class="muted"><%= new Date(l.createdAt).toLocaleString() %> · <%= l.outcome %> · <%= l.channel %><%= l.isPanic ? ' · PANIC' : '' %><%= l.userOutcome ? ' · ' + l.userOutcome : '' %></div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <% if (l.scenarioId) { %>
+                <button class="link-btn" data-again="<%= l.scenarioId._id %>">Call again</button>
+              <% } %>
+              <button class="link-btn" data-outcome="<%= l.callSid %>" data-value="worked">👍 worked</button>
+              <button class="link-btn" data-outcome="<%= l.callSid %>" data-value="didnt-work">👎 didn't</button>
+              <button class="link-btn" data-outcome="<%= l.callSid %>" data-value="awkward">😬 awkward</button>
+              <a class="link-btn" href="/api/history/<%= l.callSid %>/export">Export</a>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+</main>
+<script>
+  document.querySelectorAll('[data-outcome]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      await fetch('/api/history/' + btn.dataset.outcome + '/outcome', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userOutcome: btn.dataset.value }),
+      });
+      btn.textContent = 'saved';
+    });
+  });
+  document.querySelectorAll('[data-again]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const r = await fetch('/api/trigger-now', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scenarioId: btn.dataset.again, delaySec: 0 }),
+      });
+      btn.textContent = r.ok ? 'calling…' : 'failed';
+    });
+  });
+</script>
+<%- include('partials/foot') %>

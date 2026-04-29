@@ -1,0 +1,426 @@
+<%- include('partials/head', { title: 'Dashboard' }) %>
+<%- include('partials/nav') %>
+<main class="wrap">
+  <% if (panicUnresolved) { %>
+    <section class="card panic-card">
+      <h2>Are you safe?</h2>
+      <p class="muted">A panic alert was sent at <%= new Date(user.lastPanicAt).toLocaleString() %>. Tap below to close the alert.</p>
+      <button class="btn-primary" id="panic-resolve">I'm safe now</button>
+    </section>
+    <script>
+      document.getElementById('panic-resolve').addEventListener('click', async () => {
+        const r = await fetch('/api/panic/resolve', { method: 'POST' });
+        if (r.ok) window.location.reload();
+      });
+    </script>
+  <% } %>
+
+  <% if (!setupComplete) { %>
+    <section class="card">
+      <h2>Finish setting up</h2>
+      <div class="setup-checklist">
+        <div class="setup-step <%= setupSteps.phone ? 'done' : '' %>">
+          <span class="check"><%= setupSteps.phone ? '✓' : '1' %></span>
+          <span class="label">
+            <strong>Verify your phone</strong>
+            <small><%= setupSteps.phone ? user.phone : 'Required to receive rescue calls.' %></small>
+          </span>
+          <% if (!setupSteps.phone) { %><a class="link-btn" href="/auth/verify-phone">Verify</a><% } %>
+        </div>
+        <div class="setup-step <%= setupSteps.testCall ? 'done' : '' %>">
+          <span class="check"><%= setupSteps.testCall ? '✓' : '2' %></span>
+          <span class="label">
+            <strong>Hear what a rescue sounds like</strong>
+            <small>~10 second test call so the ring + voice feel familiar.</small>
+          </span>
+          <% if (!setupSteps.testCall) { %><button class="link-btn" id="dash-test-call" type="button">Place test call</button><% } %>
+        </div>
+        <div class="setup-step <%= setupSteps.contact ? 'done' : '' %>">
+          <span class="check"><%= setupSteps.contact ? '✓' : '3' %></span>
+          <span class="label">
+            <strong>Add a trusted contact</strong>
+            <small><%= setupSteps.contact ? (user.trustedContacts.length + ' added') : 'Notified in panic mode with your location.' %></small>
+          </span>
+          <% if (!setupSteps.contact) { %><a class="link-btn" href="/contacts">Add</a><% } %>
+        </div>
+      </div>
+    </section>
+  <% } %>
+
+  <section class="card" id="call-card">
+    <h1>Call me now</h1>
+    <p class="muted">Tap the button. We'll ring you in seconds with the scenario below.</p>
+
+    <div class="chip-row" role="tablist" id="scenario-chips">
+      <% scenarios.forEach(function(s){ %>
+        <button type="button"
+                class="chip <%= (user.defaultScenarioId && s._id.toString() === user.defaultScenarioId.toString()) ? 'active' : '' %>"
+                role="tab"
+                data-scenario-id="<%= s._id %>"
+                data-opener="<%= s.openingLine %>">
+          <%= s.name %><%= s.isBuiltin ? '' : ' ·' %>
+        </button>
+      <% }) %>
+    </div>
+
+    <button id="call-now-big" class="btn-big" type="button" aria-label="Call me now">
+      📞 Call me now
+    </button>
+
+    <details class="mt-4">
+      <summary class="muted tap-min" style="cursor:pointer">Advanced options</summary>
+      <div class="mt-3">
+        <label>Delay (seconds)
+          <input type="number" id="delay-sec" value="0" min="0" max="600" inputmode="numeric" />
+        </label>
+        <label>Context (optional — e.g. "work meeting", "first date at bar")
+          <input type="text" id="calendar-title" maxlength="140" placeholder="first date at bar" />
+        </label>
+        <button class="btn-secondary mt-2" type="button" id="practice-btn">Practice voice</button>
+      </div>
+    </details>
+
+    <input type="hidden" id="tz-offset" />
+
+    <div id="live-call" style="display:none;margin-top:18px">
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 140 140" aria-hidden="true">
+          <circle class="track" cx="70" cy="70" r="62"/>
+          <circle class="bar" cx="70" cy="70" r="62" stroke-dasharray="389.56" stroke-dashoffset="389.56"/>
+        </svg>
+        <div class="ring-center">
+          <div class="val" id="ring-val">0</div>
+          <div class="lbl" id="ring-lbl">seconds</div>
+        </div>
+        <div class="call-state state-pending" id="call-state" aria-live="polite">
+          <span class="dot"></span><span id="call-state-text">Preparing…</span>
+        </div>
+      </div>
+      <span class="status" id="trigger-status"></span>
+    </div>
+    <span class="status" id="trigger-status-simple"></span>
+  </section>
+
+  <% if (activeTimer) { %>
+    <section class="card panic-card">
+      <h2>Active safety timer</h2>
+      <div>
+        <strong><%= activeTimer.activity %></strong>
+        <div class="muted">Check in by <%= new Date(activeTimer.checkInAt).toLocaleString() %></div>
+      </div>
+      <div class="actions mt-3">
+        <button class="btn-primary" id="dash-checkin">I'm safe</button>
+        <a class="btn-secondary" href="/safety">Manage</a>
+      </div>
+    </section>
+    <script>
+      document.getElementById('dash-checkin').addEventListener('click', async () => {
+        const r = await fetch('/api/safety-timer/<%= activeTimer._id %>/check-in', { method: 'POST' });
+        if (r.ok) window.location.reload();
+      });
+    </script>
+  <% } %>
+
+  <% if (upcoming.length) { %>
+    <section class="card">
+      <h2>Upcoming</h2>
+      <ul class="list">
+        <% upcoming.forEach(function(s){ %>
+          <li>
+            <div>
+              <strong><%= s.scenarioId ? s.scenarioId.name : 'Scenario' %></strong>
+              <div class="muted"><%= new Date(s.fireAt).toLocaleString() %> · <%= s.channel %><%= s.recurrence !== 'none' ? ' · ' + s.recurrence : '' %></div>
+            </div>
+            <div class="actions">
+              <a class="link-btn" href="/schedule/<%= s._id %>/edit">Edit</a>
+              <button class="link-btn" type="button" data-cancel-sched="<%= s._id %>" data-name="<%= s.scenarioId ? s.scenarioId.name : 'this rescue' %>">Cancel</button>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  <% } %>
+
+  <section class="card">
+    <h2>Recent rescues</h2>
+    <% if (!recent.length) { %>
+      <div class="empty">
+        <span class="empty-icon">📞</span>
+        <p>No calls yet — tap "Call me now" above to try one.</p>
+      </div>
+    <% } else { %>
+      <ul class="list">
+        <% var first = recent[0]; %>
+        <li>
+          <div>
+            <a href="/history/<%= first.callSid %>"><strong><%= first.scenarioId ? first.scenarioId.name : 'Scenario' %></strong></a>
+            <div class="muted"><%= new Date(first.createdAt).toLocaleString() %> · <%= first.outcome %> · <%= first.channel %><%= first.userOutcome ? ' · ' + first.userOutcome : '' %></div>
+          </div>
+          <% if (first.scenarioId) { %>
+            <button class="link-btn" data-again="<%= first.scenarioId._id %>">Call again</button>
+          <% } %>
+        </li>
+      </ul>
+      <% if (recent.length > 1) { %>
+        <details class="mt-3">
+          <summary class="muted tap-min" style="cursor:pointer">Show <%= recent.length - 1 %> earlier</summary>
+          <ul class="list">
+            <% for (var i = 1; i < recent.length; i++) { var l = recent[i]; %>
+              <li>
+                <div>
+                  <a href="/history/<%= l.callSid %>"><strong><%= l.scenarioId ? l.scenarioId.name : 'Scenario' %></strong></a>
+                  <div class="muted"><%= new Date(l.createdAt).toLocaleString() %> · <%= l.outcome %> · <%= l.channel %><%= l.userOutcome ? ' · ' + l.userOutcome : '' %></div>
+                </div>
+                <% if (l.scenarioId) { %>
+                  <button class="link-btn" data-again="<%= l.scenarioId._id %>">Call again</button>
+                <% } %>
+              </li>
+            <% } %>
+          </ul>
+          <p class="muted mt-3"><a href="/history">All history →</a></p>
+        </details>
+      <% } else { %>
+        <p class="muted mt-3"><a href="/history">All history →</a></p>
+      <% } %>
+    <% } %>
+  </section>
+</main>
+
+<button class="sticky-cta" id="sticky-cta" type="button" aria-label="Call me now">📞 Call me now</button>
+
+<script>
+  (function () {
+    var chips = document.getElementById('scenario-chips');
+    var bigBtn = document.getElementById('call-now-big');
+    var stickyBtn = document.getElementById('sticky-cta');
+    var liveCall = document.getElementById('live-call');
+    var ringBar = document.querySelector('.ring .bar');
+    var ringVal = document.getElementById('ring-val');
+    var ringLbl = document.getElementById('ring-lbl');
+    var stateEl = document.getElementById('call-state');
+    var stateText = document.getElementById('call-state-text');
+    var statusEl = document.getElementById('trigger-status');
+    var simpleStatus = document.getElementById('trigger-status-simple');
+    var delayEl = document.getElementById('delay-sec');
+    var calTitle = document.getElementById('calendar-title');
+    var tzOffset = document.getElementById('tz-offset');
+    tzOffset.value = new Date().getTimezoneOffset();
+
+    var selectedChip = chips.querySelector('.chip.active') || chips.querySelector('.chip');
+    if (selectedChip) selectedChip.classList.add('active');
+
+    chips.addEventListener('click', function (e) {
+      var t = e.target.closest('.chip');
+      if (!t) return;
+      chips.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('active'); });
+      t.classList.add('active');
+      selectedChip = t;
+    });
+
+    function getSelectedScenarioId() {
+      return selectedChip ? selectedChip.dataset.scenarioId : null;
+    }
+
+    function setCallState(name, text) {
+      stateEl.className = 'call-state state-' + name;
+      stateText.textContent = text;
+    }
+
+    function withGeo(payload, cb) {
+      if (!navigator.geolocation) return cb(payload);
+      navigator.geolocation.getCurrentPosition(
+        function (pos) { cb(Object.assign({}, payload, { lat: pos.coords.latitude, lng: pos.coords.longitude })); },
+        function () { cb(payload); },
+        { timeout: 3000, maximumAge: 60000 }
+      );
+    }
+
+    var ringCircumference = 2 * Math.PI * 62;
+    ringBar.setAttribute('stroke-dasharray', ringCircumference);
+    ringBar.setAttribute('stroke-dashoffset', ringCircumference);
+
+    function setRing(fraction, value, label) {
+      var offset = ringCircumference * (1 - Math.max(0, Math.min(1, fraction)));
+      ringBar.setAttribute('stroke-dashoffset', offset);
+      ringVal.textContent = value;
+      ringLbl.textContent = label;
+    }
+
+    var countdownTimer = null;
+    var statusPoll = null;
+    var callStartAt = null;
+    var durationTimer = null;
+
+    function startCountdown(total) {
+      var remaining = total;
+      setRing(1, remaining, remaining === 1 ? 'second' : 'seconds');
+      setCallState('pending', 'Ringing in ' + remaining + 's');
+      countdownTimer = setInterval(function () {
+        remaining -= 1;
+        setRing(remaining / total, Math.max(0, remaining), 'seconds');
+        if (remaining <= 0) {
+          clearInterval(countdownTimer);
+          setCallState('ringing', 'Calling you now…');
+        } else {
+          setCallState('pending', 'Ringing in ' + remaining + 's');
+        }
+      }, 1000);
+    }
+
+    function startDurationRing() {
+      callStartAt = Date.now();
+      var max = 600;
+      durationTimer = setInterval(function () {
+        var secs = Math.floor((Date.now() - callStartAt) / 1000);
+        var mm = String(Math.floor(secs / 60)).padStart(2, '0');
+        var ss = String(secs % 60).padStart(2, '0');
+        ringVal.textContent = mm + ':' + ss;
+        ringLbl.textContent = 'on call';
+        setRing(Math.min(1, secs / max), mm + ':' + ss, 'on call');
+      }, 1000);
+    }
+
+    function pollCall(callSid) {
+      if (statusPoll) clearInterval(statusPoll);
+      var attempts = 0;
+      statusPoll = setInterval(async function () {
+        attempts++;
+        try {
+          var r = await fetch('/api/call-status/' + encodeURIComponent(callSid));
+          if (!r.ok) throw new Error('status ' + r.status);
+          var data = await r.json();
+          if (data.outcome === 'in-progress') {
+            if (!callStartAt) {
+              setCallState('connected', 'Connected');
+              window.DA && window.DA.buzz && window.DA.buzz(30);
+              startDurationRing();
+            }
+          } else if (['completed', 'no-answer', 'busy', 'failed', 'cancelled'].indexOf(data.outcome) >= 0) {
+            clearInterval(statusPoll); statusPoll = null;
+            clearInterval(durationTimer); durationTimer = null;
+            setCallState(data.outcome === 'completed' ? 'ended' : 'failed', 'Call ' + data.outcome);
+            ringLbl.textContent = data.outcome;
+          }
+        } catch (e) {}
+        if (attempts > 300) { clearInterval(statusPoll); }
+      }, 1500);
+    }
+
+    function triggerCall(scenarioId, delaySec, extra) {
+      clearInterval(countdownTimer);
+      clearInterval(statusPoll);
+      clearInterval(durationTimer);
+      callStartAt = null;
+      liveCall.style.display = 'block';
+      simpleStatus.textContent = '';
+      statusEl.textContent = '';
+      setCallState('pending', 'Placing call…');
+      setRing(1, Math.max(1, delaySec || 1), (delaySec ? 'seconds' : 'ringing'));
+
+      var payload = Object.assign({
+        scenarioId: scenarioId,
+        delaySec: delaySec,
+        tzOffsetMin: tzOffset.value,
+        calendarTitle: (calTitle && calTitle.value) || '',
+      }, extra || {});
+
+      withGeo(payload, async function (p) {
+        try {
+          var res = await fetch('/api/trigger-now', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(p),
+          });
+          var data = await res.json();
+          if (!res.ok) {
+            setCallState('failed', data.error || 'Failed');
+            window.DA && window.DA.toast && window.DA.toast(data.error || 'Failed', { type: 'error' });
+            return;
+          }
+          if (data.scheduledId) {
+            setCallState('pending', 'Scheduled for ' + new Date(data.fireAt).toLocaleTimeString());
+            setRing(1, delaySec, 'seconds');
+            return;
+          }
+          var d = Math.max(0, parseInt(delaySec || 0, 10));
+          if (d > 0) startCountdown(d); else setCallState('ringing', 'Ringing…');
+          if (data.callSid) pollCall(data.callSid);
+        } catch (e) {
+          setCallState('failed', 'Network error');
+        }
+      });
+    }
+
+    function placeCallFromUI() {
+      var id = getSelectedScenarioId();
+      if (!id) return;
+      window.DA && window.DA.buzz && window.DA.buzz(30);
+      var delay = parseInt((delayEl && delayEl.value) || '0', 10) || 0;
+      triggerCall(id, delay);
+      document.getElementById('call-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    bigBtn.addEventListener('click', placeCallFromUI);
+    if (stickyBtn) stickyBtn.addEventListener('click', placeCallFromUI);
+
+    // Show the sticky CTA when the main button is scrolled out of view
+    if (stickyBtn && 'IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          stickyBtn.classList.toggle('show', !e.isIntersecting);
+        });
+      }, { rootMargin: '-100px 0px 0px 0px' });
+      io.observe(bigBtn);
+    }
+
+    var practice = document.getElementById('practice-btn');
+    if (practice) practice.addEventListener('click', function () {
+      var line = selectedChip ? selectedChip.dataset.opener : '';
+      if (!line || !window.speechSynthesis) {
+        simpleStatus.textContent = 'Practice not supported on this browser.';
+        return;
+      }
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(line);
+      u.rate = 1.0;
+      window.speechSynthesis.speak(u);
+    });
+
+    document.querySelectorAll('[data-again]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        triggerCall(btn.dataset.again, 0);
+      });
+    });
+
+    document.querySelectorAll('[data-cancel-sched]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var ok = await window.DA.confirm({
+          title: 'Cancel scheduled rescue?',
+          body: 'Cancel "' + (btn.dataset.name || 'this rescue') + '"? You can always schedule another.',
+          confirmLabel: 'Cancel rescue',
+          cancelLabel: 'Keep it',
+          danger: true,
+        });
+        if (!ok) return;
+        var r = await fetch('/api/schedule/' + btn.dataset.cancelSched + '/cancel', { method: 'POST' });
+        if (r.ok) { window.DA.toast('Rescue cancelled.'); setTimeout(function(){ location.reload(); }, 600); }
+        else window.DA.toast('Could not cancel.', { type: 'error' });
+      });
+    });
+
+    var testBtn = document.getElementById('dash-test-call');
+    if (testBtn) testBtn.addEventListener('click', async function () {
+      testBtn.textContent = 'Calling…';
+      var r = await fetch('/api/settings/test-call', { method: 'POST' });
+      if (r.ok) {
+        await fetch('/api/onboarding/complete', { method: 'POST' });
+        window.DA.toast('Test call placed. Answer your phone.', { type: 'success' });
+        setTimeout(function(){ location.reload(); }, 1500);
+      } else {
+        testBtn.textContent = 'Place test call';
+        window.DA.toast('Could not place test call.', { type: 'error' });
+      }
+    });
+  })();
+</script>
+<%- include('partials/foot') %>

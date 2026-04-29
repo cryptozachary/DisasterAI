@@ -1,0 +1,53 @@
+<%- include('partials/head', { title: 'rescue on demand' }) %>
+<%- include('partials/nav') %>
+<main class="hero">
+  <h1>Get out of anything.</h1>
+  <p class="lead">A believable phone call when you need an excuse — or trusted contacts notified when you really need help. Pick a scenario, name a time, and your phone rings on cue.</p>
+
+  <div class="phone-mock" aria-hidden="true">
+    <div class="mock-from">incoming</div>
+    <div class="mock-name">Mom</div>
+    <div class="mock-sub">mobile · ringing…</div>
+    <div class="mock-actions">
+      <span class="mock-decline">✕</span>
+      <span class="mock-accept">📞</span>
+    </div>
+  </div>
+
+  <div class="cta">
+    <a class="btn-primary" href="/auth/signup">Create an account</a>
+    <a class="btn-secondary" href="/auth/login">Log in</a>
+  </div>
+
+  <section class="how">
+    <div><strong>1.</strong> Verify your phone.</div>
+    <div><strong>2.</strong> Pick a scenario.</div>
+    <div><strong>3.</strong> Schedule — or hit "Call me now."</div>
+  </section>
+
+  <p class="disclaimer">Not for emergencies. If you are in danger, call 911.</p>
+</main>
+
+<section class="faq">
+  <details>
+    <summary>Is this a substitute for 911?</summary>
+    <p>No. DisasterAI is for awkward exits and check-ins, not emergencies. If you're in immediate danger — call 911 first. Panic mode texts your trusted contacts and can call you, but it cannot dispatch help.</p>
+  </details>
+  <details>
+    <summary>What does the call actually sound like?</summary>
+    <p>An AI-voiced caller plays a scenario you picked. They open with a believable line ("hey, the dog's at the vet, can you talk?"), respond to what you say, and let you steer the conversation. A typical rescue runs 30–90 seconds.</p>
+  </details>
+  <details>
+    <summary>Who sees my data?</summary>
+    <p>Your transcripts, recordings (if you opt in), and contacts are stored against your account only. Nothing is shared with other users unless you publish a scenario. You can export everything as JSON or wipe everything from Settings → Data.</p>
+  </details>
+  <details>
+    <summary>What's "panic mode"?</summary>
+    <p>One tap texts your trusted contacts a Google Maps link to your location and places a guided rescue call. There's also a voice safeword you can say mid-call to silently trigger the same alert.</p>
+  </details>
+  <details>
+    <summary>How much does it cost?</summary>
+    <p>Free during early access. Per-account monthly caps protect against abuse — see Settings → Usage once you're signed in.</p>
+  </details>
+</section>
+<%- include('partials/foot') %>

@@ -1,0 +1,60 @@
+<%- include('../partials/head', { title: 'Sign up' }) %>
+<%- include('../partials/nav') %>
+<main class="form-wrap">
+  <h1>Create your account</h1>
+  <% if (error) { %><div class="error"><%= error %></div><% } %>
+  <form method="post" action="/auth/signup" id="signup-form">
+    <label>Email
+      <input type="email" name="email" required autocomplete="email" />
+    </label>
+    <label>Password
+      <div class="pw-wrap">
+        <input type="password" name="password" id="pw" minlength="8" required autocomplete="new-password" />
+        <button type="button" class="pw-toggle" data-pw-toggle="pw" aria-label="Show password">Show</button>
+      </div>
+      <div class="pw-strength" aria-hidden="true"><div class="pw-strength-bar" id="pw-bar"></div></div>
+      <div class="pw-hint" id="pw-hint">At least 8 characters.</div>
+    </label>
+    <label class="checkbox-row mt-3">
+      <input type="checkbox" id="terms" required />
+      <span>I understand DisasterAI is not a 911 substitute and agree to the <a href="/privacy" target="_blank" rel="noopener">privacy practices</a>.</span>
+    </label>
+    <button class="btn-primary mt-4" type="submit">Sign up</button>
+  </form>
+  <p>Already have one? <a href="/auth/login">Log in</a>.</p>
+</main>
+<script>
+  document.querySelectorAll('[data-pw-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var input = document.getElementById(btn.dataset.pwToggle);
+      if (!input) return;
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
+  });
+
+  (function () {
+    var pw = document.getElementById('pw');
+    var bar = document.getElementById('pw-bar');
+    var hint = document.getElementById('pw-hint');
+    if (!pw) return;
+    function score(v) {
+      var s = 0;
+      if (v.length >= 8) s++;
+      if (v.length >= 12) s++;
+      if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++;
+      if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) s++;
+      return s;
+    }
+    var labels = ['Too short', 'Weak', 'OK', 'Good', 'Strong'];
+    pw.addEventListener('input', function () {
+      var s = score(pw.value);
+      bar.className = 'pw-strength-bar s' + s;
+      bar.style.width = (s * 25) + '%';
+      hint.textContent = pw.value ? labels[s] : 'At least 8 characters.';
+    });
+  })();
+</script>
+<%- include('../partials/foot') %>

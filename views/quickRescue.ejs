@@ -1,0 +1,49 @@
+<% var chromeless = true; %>
+<%- include('partials/head', { title: 'Quick rescue' }) %>
+<main class="wrap chromeless">
+  <section class="card">
+    <h1>Call me now</h1>
+    <form id="trigger-form">
+      <label>Scenario
+        <select name="scenarioId" required>
+          <% scenarios.forEach(function(s){ %>
+            <option value="<%= s._id %>" <%= (defaultScenarioId && s._id.toString() === defaultScenarioId.toString()) ? 'selected' : '' %>><%= s.name %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label>Delay (seconds)
+        <input type="number" name="delaySec" value="0" min="0" max="600" />
+      </label>
+      <button class="btn-primary" type="submit" style="width:100%;font-size:18px;padding:14px">Call me</button>
+      <div class="status" id="trigger-status" style="margin-top:10px"></div>
+    </form>
+    <p class="muted" style="margin-top:24px"><a href="/dashboard">Dashboard →</a></p>
+  </section>
+</main>
+<script>
+  let countdownTimer = null;
+  document.getElementById('trigger-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const delay = parseInt(fd.get('delaySec') || '0', 10);
+    const status = document.getElementById('trigger-status');
+    clearInterval(countdownTimer);
+    status.textContent = 'Placing call…';
+    const r = await fetch('/api/trigger-now', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.fromEntries(fd)),
+    });
+    const data = await r.json();
+    if (!r.ok) { status.textContent = data.error || 'Failed'; return; }
+    if (data.scheduledId) { status.textContent = 'Scheduled.'; return; }
+    let remaining = Math.max(3, delay || 3);
+    status.textContent = 'Ringing in ' + remaining + 's…';
+    countdownTimer = setInterval(() => {
+      remaining -= 1;
+      status.textContent = remaining > 0 ? 'Ringing in ' + remaining + 's…' : 'Calling you now.';
+      if (remaining <= 0) clearInterval(countdownTimer);
+    }, 1000);
+  });
+</script>
+<%- include('partials/foot') %>

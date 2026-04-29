@@ -1,0 +1,51 @@
+<%- include('partials/head', { title: 'Transcript' }) %>
+<%- include('partials/nav') %>
+<main class="wrap">
+  <section class="card">
+    <h1><%= log.scenarioId ? log.scenarioId.name : 'Rescue' %></h1>
+    <div class="muted">
+      <%= new Date(log.createdAt).toLocaleString() %> · <%= log.channel %> · <%= log.outcome %>
+      <% if (log.durationSec) { %> · <%= log.durationSec %>s<% } %>
+      <% if (log.isPanic) { %> · <strong>PANIC</strong><% } %>
+      <% if (log.safewordTriggered) { %> · <strong>SAFEWORD</strong><% } %>
+      <% if (log.openerVariant) { %> · variant <%= log.openerVariant %><% } %>
+    </div>
+
+    <% if (log.recordingUrl) { %>
+      <div style="margin-top:12px">
+        <audio controls preload="none" src="<%= log.recordingUrl %>"></audio>
+      </div>
+    <% } %>
+
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="link-btn" data-outcome="worked">👍 worked</button>
+      <button class="link-btn" data-outcome="didnt-work">👎 didn't</button>
+      <button class="link-btn" data-outcome="awkward">😬 awkward</button>
+      <a class="link-btn" href="/api/history/<%= log.callSid %>/export">Export as text</a>
+      <span class="status" id="outcome-status"><%= log.userOutcome ? 'saved: ' + log.userOutcome : '' %></span>
+    </div>
+
+    <div class="transcript">
+      <% log.turns.forEach(function(t){ %>
+        <div class="turn turn-<%= t.role %>">
+          <span class="who"><%= t.role === 'assistant' ? 'Rescuer' : 'You' %></span>
+          <p><%= t.text %></p>
+        </div>
+      <% }) %>
+    </div>
+    <p><a href="/history">← Back to history</a></p>
+  </section>
+</main>
+<script>
+  document.querySelectorAll('[data-outcome]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const r = await fetch('/api/history/<%= log.callSid %>/outcome', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userOutcome: btn.dataset.outcome }),
+      });
+      if (r.ok) document.getElementById('outcome-status').textContent = 'saved: ' + btn.dataset.outcome;
+    });
+  });
+</script>
+<%- include('partials/foot') %>

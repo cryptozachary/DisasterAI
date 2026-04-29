@@ -1,0 +1,32 @@
+<%- include('../partials/head', { title: 'Log in' }) %>
+<%- include('../partials/nav') %>
+<main class="form-wrap">
+  <h1>Log in</h1>
+  <% if (error) { %><div class="error"><%= error %></div><% } %>
+  <form method="post" action="/auth/login">
+    <label>Email
+      <input type="email" name="email" required autocomplete="email" />
+    </label>
+    <label>Password
+      <div class="pw-wrap">
+        <input type="password" name="password" id="login-pw" required autocomplete="current-password" />
+        <button type="button" class="pw-toggle" data-pw-toggle="login-pw" aria-label="Show password">Show</button>
+      </div>
+    </label>
+    <button class="btn-primary mt-3" type="submit">Log in</button>
+  </form>
+  <p>No account? <a href="/auth/signup">Sign up</a>.</p>
+</main>
+<script>
+  document.querySelectorAll('[data-pw-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var input = document.getElementById(btn.dataset.pwToggle);
+      if (!input) return;
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
+  });
+</script>
+<%- include('../partials/foot') %>

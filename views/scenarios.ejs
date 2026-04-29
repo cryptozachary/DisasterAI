@@ -1,0 +1,172 @@
+<%- include('partials/head', { title: 'Scenarios' }) %>
+<%- include('partials/nav') %>
+<main class="wrap">
+  <section class="card">
+    <div class="row-between row-wrap gap-8">
+      <h1 style="margin:0">Scenario library</h1>
+      <a class="btn-primary" href="/scenarios/new">+ New scenario</a>
+    </div>
+
+    <form method="get" action="/scenarios" class="actions mt-4">
+      <input name="q" value="<%= q || '' %>" placeholder="Search" maxlength="80" />
+      <select name="tag">
+        <option value="">— all tags —</option>
+        <% (allTags || []).forEach(function(t){ if (t) { %>
+          <option value="<%= t %>" <%= tag === t ? 'selected' : '' %>><%= t %></option>
+        <% } }) %>
+      </select>
+      <button class="btn-secondary" type="submit">Filter</button>
+      <% if (q || tag) { %><a class="link-btn" href="/scenarios">Clear</a><% } %>
+    </form>
+  </section>
+
+  <% if (featured && featured.length) { %>
+    <section class="card">
+      <h2>Featured</h2>
+      <ul class="list">
+        <% featured.forEach(function(s){ %>
+          <li>
+            <div>
+              <strong><%= s.name %></strong> <span class="muted">· 👍 <%= s.ratingUp %></span>
+              <div class="muted"><%= s.description %></div>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  <% } %>
+
+  <section class="card">
+    <h2>Built-in</h2>
+    <% if (!builtin.length) { %>
+      <div class="empty">
+        <span class="empty-icon">🔍</span>
+        <p>No scenarios match.</p>
+        <% if (q || tag) { %><a class="btn-secondary" href="/scenarios">Clear filters</a><% } %>
+      </div>
+    <% } else { %>
+      <ul class="list">
+        <% builtin.forEach(function(s){ %>
+          <li>
+            <div>
+              <strong><%= s.name %></strong>
+              <% if (s.tags && s.tags.length) { %>
+                <% s.tags.forEach(function(t){ %><span class="muted">#<%= t %> </span><% }) %>
+              <% } %>
+              <div class="muted"><%= s.description %> · 👍 <%= s.ratingUp %> · 👎 <%= s.ratingDown %></div>
+            </div>
+            <div class="actions">
+              <button class="link-btn" data-rate="<%= s._id %>" data-vote="up">👍</button>
+              <button class="link-btn" data-rate="<%= s._id %>" data-vote="down">👎</button>
+              <button class="link-btn" data-report="<%= s._id %>">Report</button>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+
+  <% if (publicShared && publicShared.length) { %>
+    <section class="card">
+      <h2>Community shared</h2>
+      <ul class="list">
+        <% publicShared.forEach(function(s){ %>
+          <li>
+            <div>
+              <strong><%= s.name %></strong>
+              <div class="muted"><%= s.description %> · 👍 <%= s.ratingUp %><% if (s.shareCode) { %> · code <code><%= s.shareCode %></code><% } %></div>
+            </div>
+            <div class="actions">
+              <button class="link-btn" data-rate="<%= s._id %>" data-vote="up">👍</button>
+              <button class="link-btn" data-report="<%= s._id %>">Report</button>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  <% } %>
+
+  <section class="card">
+    <h2>Your scenarios</h2>
+    <% if (!mine.length) { %>
+      <div class="empty">
+        <span class="empty-icon">✏️</span>
+        <p>You haven't built one yet.</p>
+        <a class="btn-secondary" href="/scenarios/new">Create your first scenario</a>
+      </div>
+    <% } else { %>
+      <ul class="list">
+        <% mine.forEach(function(s){ %>
+          <li>
+            <div>
+              <strong><%= s.name %></strong><%= s.isPublic ? ' · 🌐 public' : '' %>
+              <div class="muted"><%= s.description %><% if (s.shareCode) { %> · share code <code><%= s.shareCode %></code><% } %></div>
+            </div>
+            <div class="actions">
+              <button class="link-btn" data-share="<%= s._id %>">Share code</button>
+              <button class="link-btn" type="button" data-del-scenario="<%= s._id %>" data-name="<%= s.name %>">Delete</button>
+              <form id="del-form-<%= s._id %>" method="post" action="/scenarios/<%= s._id %>/delete" class="inline-form" hidden></form>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+</main>
+<script>
+  document.querySelectorAll('[data-rate]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      await fetch('/api/scenarios/' + btn.dataset.rate + '/rate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vote: btn.dataset.vote }),
+      });
+      btn.textContent = 'Thanks';
+    });
+  });
+  document.querySelectorAll('[data-report]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      var ok = await window.DA.confirm({
+        title: 'Report this scenario?',
+        body: 'Reported scenarios are reviewed by admins. Continue if you believe this scenario violates the rules (violence, harassment, illegal activity).',
+        confirmLabel: 'Report',
+        cancelLabel: 'Cancel',
+        danger: true,
+      });
+      if (!ok) return;
+      await fetch('/api/scenarios/' + btn.dataset.report + '/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'flagged via UI' }),
+      });
+      btn.textContent = 'reported';
+      window.DA.toast('Thanks — reported.');
+    });
+  });
+  document.querySelectorAll('[data-share]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const r = await fetch('/api/scenarios/' + btn.dataset.share + '/share-code', { method: 'POST' });
+      const data = await r.json();
+      if (data.code) {
+        try { await navigator.clipboard.writeText(data.code); } catch {}
+        btn.textContent = data.code + ' (copied)';
+        window.DA.toast('Code copied to clipboard.', { type: 'success' });
+      }
+    });
+  });
+  document.querySelectorAll('[data-del-scenario]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      var ok = await window.DA.confirm({
+        title: 'Delete scenario?',
+        body: 'Delete "' + (btn.dataset.name || 'this scenario') + '"? This cannot be undone.',
+        confirmLabel: 'Delete',
+        cancelLabel: 'Keep it',
+        danger: true,
+      });
+      if (!ok) return;
+      var f = document.getElementById('del-form-' + btn.dataset.delScenario);
+      if (f) f.submit();
+    });
+  });
+</script>
+<%- include('partials/foot') %>

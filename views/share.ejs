@@ -1,0 +1,41 @@
+<%- include('partials/head', { title: 'Live location' }) %>
+<main class="wrap">
+  <section class="card">
+    <h1>Live location</h1>
+    <p class="muted">This is a short-lived link shared from DisasterAI. It updates every 30 seconds while the person is still pinging.</p>
+    <p class="disclaimer">This is not a 911 replacement. If they may be in danger and you cannot reach them, <a href="tel:911">call 911</a>.</p>
+    <div id="status">Loading…</div>
+    <div id="map-wrap" style="margin-top:12px"></div>
+    <p class="muted" id="lastping"></p>
+  </section>
+</main>
+<script>
+  const token = <%- JSON.stringify(token) %>;
+
+  async function refresh() {
+    const r = await fetch('/api/location-share/' + token);
+    if (!r.ok) {
+      document.getElementById('status').textContent = 'Link expired or ended.';
+      return;
+    }
+    const data = await r.json();
+    const status = document.getElementById('status');
+    const wrap = document.getElementById('map-wrap');
+    const last = document.getElementById('lastping');
+    if (data.status === 'ended') {
+      status.textContent = 'The person ended this share. They may have checked in safe.';
+    } else if (data.lat && data.lng) {
+      status.innerHTML = 'Last known: ' + data.lat.toFixed(5) + ', ' + data.lng.toFixed(5) +
+        ' · <a href="https://maps.google.com/?q=' + data.lat + ',' + data.lng + '" target="_blank">Open in Maps</a>';
+      const bbox = [data.lng - 0.003, data.lat - 0.002, data.lng + 0.003, data.lat + 0.002].join(',');
+      wrap.innerHTML = '<iframe width="100%" height="280" style="border:1px solid #242832;border-radius:8px" src="https://www.openstreetmap.org/export/embed.html?bbox=' + bbox + '&layer=mapnik&marker=' + data.lat + ',' + data.lng + '"></iframe>';
+    } else {
+      status.textContent = 'No location ping yet.';
+    }
+    if (data.lastPingAt) last.textContent = 'Last updated: ' + new Date(data.lastPingAt).toLocaleString();
+  }
+
+  refresh();
+  setInterval(refresh, 15000);
+</script>
+<%- include('partials/foot') %>

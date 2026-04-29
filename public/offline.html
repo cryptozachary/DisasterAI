@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>DisasterAI — Offline</title>
+  <link rel="stylesheet" href="/public/css/app.css" />
+  <meta name="theme-color" content="#f24e4e" />
+</head>
+<body>
+  <main class="wrap">
+    <section class="card panic-card">
+      <h1>You're offline</h1>
+      <p class="muted">DisasterAI needs a connection to place AI rescue calls. In the meantime, you can still reach help directly.</p>
+
+      <div class="not-911" role="note" style="margin-top:14px">
+        <strong>Emergency?</strong>
+        <span class="muted" style="flex:1">Dial directly — these work even with weak service.</span>
+      </div>
+
+      <ul class="list" style="margin-top:8px">
+        <li>
+          <div><strong>Emergency services</strong><div class="muted">US / Canada</div></div>
+          <a class="btn-primary" href="tel:911">Call 911</a>
+        </li>
+        <li>
+          <div><strong>Emergency services</strong><div class="muted">EU / UK</div></div>
+          <a class="btn-primary" href="tel:112">Call 112</a>
+        </li>
+        <li>
+          <div><strong>Crisis &amp; Suicide Lifeline</strong><div class="muted">US — 24/7</div></div>
+          <a class="btn-primary" href="tel:988">Call 988</a>
+        </li>
+        <li>
+          <div><strong>Domestic Violence Hotline</strong><div class="muted">US — 24/7</div></div>
+          <a class="btn-primary" href="tel:18007997233">Call</a>
+        </li>
+        <li>
+          <div><strong>Poison Control</strong><div class="muted">US — 24/7</div></div>
+          <a class="btn-primary" href="tel:18002221222">Call</a>
+        </li>
+      </ul>
+
+      <p class="muted" style="margin-top:14px">When you're back online, refresh this page to return to DisasterAI.</p>
+      <button class="btn-secondary" onclick="location.reload()">Try again</button>
+    </section>
+  </main>
+  <footer class="foot">
+    <small>DisasterAI is not a substitute for emergency services.</small>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<%- include('partials/head', { title: 'Trusted contacts' }) %>
+<%- include('partials/nav') %>
+<main class="wrap">
+  <section class="card">
+    <h1>Trusted contacts</h1>
+    <p class="muted">Panic mode texts these people with your location.</p>
+    <% if (!contacts.length) { %>
+      <div class="empty">
+        <span class="empty-icon">👥</span>
+        <p>No contacts yet — add at least one so panic mode has someone to reach.</p>
+      </div>
+    <% } else { %>
+      <ul class="list">
+        <% contacts.forEach(function(c){ %>
+          <li>
+            <div>
+              <strong><%= c.name %></strong>
+              <span class="muted"><%= c.phone %><%= c.optedIn ? ' · ✅ joined circle' : ' · not yet opted in' %></span>
+            </div>
+            <div class="actions">
+              <% if (!c.optedIn) { %>
+                <button class="link-btn" data-invite="<%= c._id %>">Send invite</button>
+              <% } %>
+              <button class="link-btn" data-del="<%= c._id %>" data-name="<%= c.name %>">Remove</button>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+      <p class="muted mt-3">Invited contacts receive an SMS with an opt-in link. Once they join, they can text <code>STATUS</code> to check on you any time.</p>
+    <% } %>
+
+    <h2>Add a contact</h2>
+    <form id="contact-form">
+      <label>Name <input name="name" required /></label>
+      <label>Phone <input name="phone" required placeholder="+15551234567" /></label>
+      <button class="btn-primary mt-3" type="submit">Add</button>
+      <span class="status" id="contact-status"></span>
+    </form>
+  </section>
+</main>
+<script>
+  document.getElementById('contact-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const r = await fetch('/api/contacts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.fromEntries(fd)),
+    });
+    if (r.ok) { window.DA.toast('Contact added.', { type: 'success' }); setTimeout(function(){ location.reload(); }, 600); }
+    else { window.DA.toast('Could not add contact.', { type: 'error' }); }
+  });
+  document.querySelectorAll('[data-del]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      var ok = await window.DA.confirm({
+        title: 'Remove contact?',
+        body: 'Remove "' + (btn.dataset.name || 'this contact') + '" from your circle? They won\'t be notified in panic mode anymore.',
+        confirmLabel: 'Remove',
+        cancelLabel: 'Keep',
+        danger: true,
+      });
+      if (!ok) return;
+      const r = await fetch('/api/contacts/' + btn.dataset.del, { method: 'DELETE' });
+      if (r.ok) { window.DA.toast('Contact removed.'); setTimeout(function(){ location.reload(); }, 500); }
+      else { window.DA.toast('Could not remove.', { type: 'error' }); }
+    });
+  });
+  document.querySelectorAll('[data-invite]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      btn.textContent = 'sending…';
+      const r = await fetch('/api/contacts/' + btn.dataset.invite + '/invite', { method: 'POST' });
+      btn.textContent = r.ok ? 'invite sent' : 'failed';
+      if (r.ok) window.DA.toast('Invite sent.', { type: 'success' });
+    });
+  });
+</script>
+<%- include('partials/foot') %>

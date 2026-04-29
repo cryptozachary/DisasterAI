@@ -1,0 +1,130 @@
+<% var _chrome = (typeof chromeless === 'undefined') ? false : chromeless; %>
+<% if (user && !_chrome) { %>
+  <nav class="tabbar" aria-label="Primary mobile">
+    <div class="tabbar-inner">
+      <a href="/dashboard" data-tab="home">
+        <svg viewBox="0 0 24 24"><path d="M3 12 12 4l9 8"/><path d="M5 10v10h14V10"/></svg>
+        <span>Home</span>
+      </a>
+      <a href="/schedule" data-tab="schedule">
+        <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+        <span>Schedule</span>
+      </a>
+      <a href="/panic" class="tab-panic" data-tab="panic" aria-label="Panic">
+        <svg viewBox="0 0 24 24"><path d="M12 2v10"/><circle cx="12" cy="17" r="1.4" fill="currentColor"/></svg>
+      </a>
+      <a href="/contacts" data-tab="circle">
+        <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M15 20c0-2.2 2-4 4.5-4"/></svg>
+        <span>Circle</span>
+      </a>
+      <a href="/settings" data-tab="me">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4 20c1.5-3.5 4.8-5.5 8-5.5s6.5 2 8 5.5"/></svg>
+        <span>Me</span>
+      </a>
+    </div>
+  </nav>
+  <a href="/panic" class="panic-fab" aria-label="Panic" data-panic-fab>Panic</a>
+<% } %>
+
+<footer class="foot">
+  <small>DisasterAI is not a substitute for emergency services. In a real emergency, <a href="tel:911">call 911</a>.</small>
+</footer>
+<script>
+  (function () {
+    try {
+      var path = window.location.pathname;
+      var map = {
+        '/dashboard': 'home', '/schedule': 'schedule', '/panic': 'panic',
+        '/contacts': 'circle', '/circle': 'circle', '/settings': 'me',
+      };
+      var active = null;
+      Object.keys(map).forEach(function (k) { if (path === k || path.indexOf(k + '/') === 0) active = map[k]; });
+      if (active) {
+        var el = document.querySelector('.tabbar a[data-tab="' + active + '"]');
+        if (el) el.classList.add('active');
+      }
+    } catch (e) {}
+
+    // Haptic helper
+    window.DA = window.DA || {};
+    window.DA.buzz = function (pattern) {
+      if (navigator.vibrate) try { navigator.vibrate(pattern || 20); } catch (e) {}
+    };
+    window.DA.shakeEnabled = <%- (typeof user !== 'undefined' && user && user.shakeToPanic) ? 'true' : 'false' %>;
+    var fab = document.querySelector('[data-panic-fab]');
+    if (fab) fab.addEventListener('click', function () { window.DA.buzz([30, 40, 30]); });
+
+    // Toast / snackbar
+    function ensureStack() {
+      var s = document.querySelector('.toast-stack');
+      if (s) return s;
+      s = document.createElement('div');
+      s.className = 'toast-stack';
+      s.setAttribute('aria-live', 'polite');
+      document.body.appendChild(s);
+      return s;
+    }
+    window.DA.toast = function (msg, opts) {
+      var stack = ensureStack();
+      var el = document.createElement('div');
+      el.className = 'toast' + (opts && opts.type ? ' toast-' + opts.type : '');
+      el.textContent = msg;
+      stack.appendChild(el);
+      var ttl = (opts && opts.ttl) || 2600;
+      setTimeout(function () {
+        el.style.transition = 'opacity .2s';
+        el.style.opacity = '0';
+        setTimeout(function () { el.remove(); }, 220);
+      }, ttl);
+    };
+
+    // Confirm modal — returns Promise<boolean>
+    window.DA.confirm = function (opts) {
+      opts = opts || {};
+      return new Promise(function (resolve) {
+        var bd = document.createElement('div');
+        bd.className = 'modal-backdrop';
+        bd.setAttribute('role', 'dialog');
+        bd.setAttribute('aria-modal', 'true');
+        var modal = document.createElement('div');
+        modal.className = 'modal';
+        var h = document.createElement('h3');
+        h.textContent = opts.title || 'Are you sure?';
+        var p = document.createElement('p');
+        p.textContent = opts.body || '';
+        var actions = document.createElement('div');
+        actions.className = 'modal-actions';
+        var cancel = document.createElement('button');
+        cancel.type = 'button'; cancel.className = 'btn-secondary';
+        cancel.textContent = opts.cancelLabel || 'Cancel';
+        var confirm = document.createElement('button');
+        confirm.type = 'button';
+        confirm.className = opts.danger ? 'btn-danger' : 'btn-primary';
+        confirm.textContent = opts.confirmLabel || 'Confirm';
+        actions.appendChild(cancel); actions.appendChild(confirm);
+        modal.appendChild(h);
+        if (opts.body) modal.appendChild(p);
+        modal.appendChild(actions);
+        bd.appendChild(modal);
+        document.body.appendChild(bd);
+        confirm.focus();
+        function close(v) {
+          bd.remove();
+          document.removeEventListener('keydown', onKey);
+          resolve(v);
+        }
+        function onKey(e) {
+          if (e.key === 'Escape') close(false);
+          if (e.key === 'Enter' && document.activeElement !== cancel) close(true);
+        }
+        cancel.addEventListener('click', function () { close(false); });
+        confirm.addEventListener('click', function () { close(true); });
+        bd.addEventListener('click', function (e) { if (e.target === bd) close(false); });
+        document.addEventListener('keydown', onKey);
+      });
+    };
+  })();
+</script>
+<script src="/public/js/app.js"></script>
+</body>
+</html>

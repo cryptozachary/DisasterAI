@@ -1,0 +1,33 @@
+<%- include('partials/head', { title: 'Admin — scenarios' }) %>
+<%- include('partials/nav') %>
+<main class="wrap">
+  <section class="card">
+    <h1>Scenario review queue</h1>
+    <p class="muted">Scenarios with <%= threshold %>+ reports are auto-hidden. Unhide, delete, or clear the count.</p>
+    <% if (!flagged.length) { %>
+      <p class="muted">Nothing flagged. Good.</p>
+    <% } %>
+    <ul style="list-style:none;padding:0">
+      <% flagged.forEach(function(s){ %>
+        <li style="border-top:1px solid #242832;padding:12px 0">
+          <strong><%= s.name %></strong>
+          <span class="muted">· reports: <%= s.reportCount %> · public: <%= s.isPublic ? 'yes' : 'no' %> · owner: <%= s.ownerEmail || '(builtin)' %></span>
+          <p class="muted"><%= s.description %></p>
+          <details>
+            <summary class="muted">Show prompt / opener</summary>
+            <pre style="white-space:pre-wrap;background:#0f1115;padding:8px;border-radius:6px"><%= s.openingLine %>
+
+<%= s.systemPrompt %></pre>
+          </details>
+          <form method="POST" action="/admin/scenarios/<%= s._id %>/action" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+            <button class="btn-secondary" name="action" value="clear">Clear reports</button>
+            <button class="btn-secondary" name="action" value="unhide">Unhide</button>
+            <button class="btn-secondary" name="action" value="hide">Hide</button>
+            <button class="btn-secondary" name="action" value="delete" onclick="return confirm('Delete this scenario?')">Delete</button>
+          </form>
+        </li>
+      <% }) %>
+    </ul>
+  </section>
+</main>
+<%- include('partials/foot') %>

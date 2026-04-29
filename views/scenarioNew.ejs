@@ -1,0 +1,105 @@
+<%- include('partials/head', { title: 'New scenario' }) %>
+<%- include('partials/nav') %>
+<main class="wrap">
+  <section class="card">
+    <h1>New scenario</h1>
+    <p class="muted">Three ways to create — pick whichever fits.</p>
+    <div class="actions mt-3">
+      <a class="btn-primary" href="/scenarios/new/wizard">Open guided wizard</a>
+      <a class="btn-secondary" href="/scenarios">← Back to library</a>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Auto-generate from a one-liner</h2>
+    <p class="muted">Describe the scenario in one line and we'll draft it.</p>
+    <form id="gen-form">
+      <label>Prompt
+        <input name="prompt" maxlength="300" placeholder="Make me a yoga instructor rescheduling class" required />
+      </label>
+      <button class="btn-secondary" type="submit">Generate</button>
+      <span class="status" id="gen-status"></span>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Import from a share code</h2>
+    <form id="import-form">
+      <label>Share code
+        <input name="code" placeholder="ABCD1234" maxlength="16" required />
+      </label>
+      <button class="btn-secondary" type="submit">Import</button>
+      <span class="status" id="import-status"></span>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Build a custom scenario by hand</h2>
+    <form method="post" action="/scenarios">
+      <label>Name <input name="name" required maxlength="80" /></label>
+      <label>Short description <input name="description" maxlength="280" /></label>
+      <label>Tags (comma-separated, e.g. "date, bar, casual")
+        <input name="tags" maxlength="200" />
+      </label>
+      <label>Opening line (variant A — first thing the caller says)
+        <textarea name="openingLine" required maxlength="500" rows="2"></textarea>
+      </label>
+      <label>Opening line (variant B — optional, A/B test)
+        <textarea name="openingLineAlt" maxlength="500" rows="2"></textarea>
+      </label>
+      <label>Persona / rules (system prompt)
+        <textarea name="systemPrompt" required maxlength="2000" rows="5"></textarea>
+      </label>
+      <label>Voice (fallback)
+        <select name="voice">
+          <option value="Polly.Joanna">Joanna (female, US)</option>
+          <option value="Polly.Matthew">Matthew (male, US)</option>
+          <option value="Polly.Kendra">Kendra (female, US)</option>
+          <option value="Polly.Salli">Salli (female, US)</option>
+        </select>
+      </label>
+      <label>ElevenLabs voice ID (optional — overrides Polly)
+        <input name="elevenLabsVoiceId" placeholder="e.g. EXAVITQu4vr4xnSDxMaL" maxlength="40" />
+      </label>
+      <label>Ambient audio URL (optional — played briefly before opener)
+        <input name="ambientAudioUrl" placeholder="https://.../office-hum.mp3" maxlength="300" />
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" name="isPublic" />
+        <span>Share with community (visible to other users)</span>
+      </label>
+      <button class="btn-primary mt-3" type="submit">Save scenario</button>
+    </form>
+  </section>
+</main>
+<script>
+  document.getElementById('gen-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const status = document.getElementById('gen-status');
+    status.textContent = 'Generating…';
+    const r = await fetch('/api/scenarios/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: fd.get('prompt') }),
+    });
+    const data = await r.json();
+    if (r.ok) { window.DA.toast('Scenario created.', { type: 'success' }); setTimeout(function(){ location.href = '/scenarios'; }, 700); }
+    else { status.textContent = ''; window.DA.toast(data.error || 'Failed', { type: 'error' }); }
+  });
+  document.getElementById('import-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const status = document.getElementById('import-status');
+    status.textContent = 'Importing…';
+    const r = await fetch('/api/scenarios/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: fd.get('code') }),
+    });
+    const data = await r.json();
+    if (r.ok) { window.DA.toast('Imported.', { type: 'success' }); setTimeout(function(){ location.href = '/scenarios'; }, 700); }
+    else { status.textContent = ''; window.DA.toast(data.error || 'Failed', { type: 'error' }); }
+  });
+</script>
+<%- include('partials/foot') %>

@@ -1,0 +1,68 @@
+<%- include('partials/head', { title: 'Privacy' }) %>
+<%- include('partials/nav') %>
+<main class="wrap">
+  <section class="card">
+    <h1>Privacy</h1>
+    <p class="muted">You're in control of your data. Wipe anything you want — it's immediate.</p>
+    <ul class="list">
+      <li>
+        <div><strong>Call history</strong><div class="muted"><%= calls %> records</div></div>
+        <button class="link-btn" data-wipe="history">Wipe history</button>
+      </li>
+      <li>
+        <div><strong>Recordings</strong><div class="muted"><%= recordings %> audio files on Twilio</div></div>
+        <button class="link-btn" data-wipe="recordings">Forget recording URLs</button>
+      </li>
+      <li>
+        <div><strong>Transcripts</strong><div class="muted">Text of what was said on calls</div></div>
+        <button class="link-btn" data-wipe="transcripts">Clear transcripts</button>
+      </li>
+      <li>
+        <div><strong>Location shares</strong><div class="muted"><%= shares %> records</div></div>
+        <button class="link-btn" data-wipe="location">Delete location history</button>
+      </li>
+      <li>
+        <div><strong>Wipe everything</strong><div class="muted">Deletes all calls, shares, transcripts. Does not delete your account.</div></div>
+        <button class="btn-secondary" data-wipe="all">Wipe all data</button>
+      </li>
+    </ul>
+    <p class="disclaimer">Twilio still stores call metadata and recordings on their side per their retention policy. "Forget recording URLs" removes our link to them.</p>
+  </section>
+
+  <section class="card">
+    <h2>Auto-delete</h2>
+    <p>Call history older than this will be deleted nightly. Set via <a href="/settings">Settings</a>.</p>
+    <p class="muted">Currently: <strong><%= user.retentionDays ? user.retentionDays + ' days' : 'keep forever' %></strong></p>
+  </section>
+</main>
+<script>
+  var labels = {
+    history: 'call history',
+    recordings: 'recording links',
+    transcripts: 'all transcripts',
+    location: 'location share history',
+    all: 'everything (history, recordings, transcripts, locations)',
+  };
+  document.querySelectorAll('[data-wipe]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const kind = btn.dataset.wipe;
+      var ok = await window.DA.confirm({
+        title: 'Wipe ' + (labels[kind] || kind) + '?',
+        body: 'This is immediate and cannot be undone.',
+        confirmLabel: 'Wipe',
+        cancelLabel: 'Cancel',
+        danger: true,
+      });
+      if (!ok) return;
+      btn.textContent = 'wiping…';
+      const r = await fetch('/api/privacy/wipe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind }),
+      });
+      if (r.ok) { window.DA.toast('Wiped.', { type: 'success' }); setTimeout(() => window.location.reload(), 600); }
+      else { btn.textContent = 'failed'; window.DA.toast('Could not wipe.', { type: 'error' }); }
+    });
+  });
+</script>
+<%- include('partials/foot') %>

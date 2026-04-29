@@ -1,0 +1,150 @@
+<%- include('partials/head', { title: 'Panic' }) %>
+<% if (!chromeless) { %>
+  <%- include('partials/nav') %>
+<% } %>
+<div id="fake-lock" style="display:none;position:fixed;inset:0;background:#000;color:#fff;z-index:9999;font-family:sans-serif;">
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center">
+    <div id="fake-clock" style="font-size:72px;font-weight:200">--:--</div>
+    <div id="fake-date" style="font-size:18px;opacity:.7;margin-top:6px"></div>
+    <div style="margin-top:80px;font-size:13px;opacity:.5">swipe up to unlock</div>
+  </div>
+  <button id="fake-exit" style="position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:transparent;color:#222;border:0;font-size:11px;padding:20px">·</button>
+</div>
+<main class="<%= chromeless ? 'wrap chromeless' : 'wrap' %>">
+  <section class="card panic-card">
+    <h1>Panic mode</h1>
+    <div class="not-911" role="note">
+      <strong>Not 911.</strong>
+      <span class="muted" style="flex:1">If you're in immediate physical danger, call emergency services first.</span>
+      <a href="tel:911" aria-label="Call 911">Call 911</a>
+    </div>
+    <p>Tapping the button will <strong>text your trusted contacts with a live-location link</strong> and place an immediate call.</p>
+    <label style="display:flex;align-items:center;gap:8px;margin:10px 0">
+      <input type="checkbox" id="live-location" checked style="width:auto" />
+      <span>Share live location (updates every 30s until I check in safe)</span>
+    </label>
+    <label style="display:flex;align-items:center;gap:8px;margin:10px 0">
+      <input type="checkbox" id="discreet" <%= discreetMode ? 'checked' : '' %> style="width:auto" />
+      <span>Discreet mode: vibrate-only, fake lockscreen after triggering</span>
+    </label>
+    <button id="panic-btn" class="btn-panic">Trigger panic</button>
+    <button id="panic-test-btn" type="button" class="btn-secondary mt-3 full-w">Test (no contacts notified)</button>
+    <div id="panic-status" class="status"></div>
+    <div id="share-info" class="muted mt-3"></div>
+    <div id="panic-test-preview" class="muted mt-3" style="display:none"></div>
+    <% if (chromeless) { %>
+      <p class="muted" style="margin-top:24px"><a href="/dashboard">Dashboard →</a></p>
+    <% } %>
+  </section>
+</main>
+<script>
+  let shareToken = null;
+  let shareInterval = null;
+
+  async function pingLocation(token) {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      try {
+        await fetch('/api/location-share/' + token + '/ping', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }),
+        });
+      } catch {}
+    }, () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 });
+  }
+
+  function showFakeLock() {
+    const el = document.getElementById('fake-lock');
+    const tick = () => {
+      const d = new Date();
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      document.getElementById('fake-clock').textContent = `${hh}:${mm}`;
+      document.getElementById('fake-date').textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    };
+    tick();
+    setInterval(tick, 10000);
+    el.style.display = 'block';
+    document.getElementById('fake-exit').addEventListener('click', (e) => {
+      e.stopPropagation();
+      let count = parseInt(document.getElementById('fake-exit').dataset.count || '0', 10) + 1;
+      document.getElementById('fake-exit').dataset.count = count;
+      if (count >= 3) el.style.display = 'none';
+    });
+  }
+
+  document.getElementById('panic-test-btn').addEventListener('click', () => {
+    var discreet = document.getElementById('discreet').checked;
+    var preview = document.getElementById('panic-test-preview');
+    if (navigator.vibrate) {
+      navigator.vibrate(discreet ? [200, 80, 200, 80, 400] : [80, 40, 80]);
+    }
+    var locTxt = 'your-current-location';
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var lat = pos.coords.latitude.toFixed(5);
+        var lng = pos.coords.longitude.toFixed(5);
+        locTxt = 'https://maps.google.com/?q=' + lat + ',' + lng;
+        renderPreview();
+      }, renderPreview, { timeout: 4000 });
+    } else { renderPreview(); }
+    function renderPreview() {
+      preview.style.display = 'block';
+      preview.innerHTML =
+        '<strong>Test only — nothing was actually sent.</strong><br>' +
+        'Each trusted contact would receive an SMS like:<br>' +
+        '<div style="background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-top:6px;color:var(--text)">' +
+        '🚨 [Your name] triggered panic mode. Live location: ' + locTxt + ' — Reply STATUS for updates. (DisasterAI is not a 911 substitute.)' +
+        '</div>';
+    }
+    if (discreet) showFakeLock();
+    if (window.DA && window.DA.toast) window.DA.toast('Test only — no contacts notified.');
+  });
+
+  document.getElementById('panic-btn').addEventListener('click', async () => {
+    const status = document.getElementById('panic-status');
+    const shareInfo = document.getElementById('share-info');
+    const useLive = document.getElementById('live-location').checked;
+    const discreet = document.getElementById('discreet').checked;
+    if (navigator.vibrate) {
+      navigator.vibrate(discreet ? [200, 80, 200, 80, 400] : [80, 40, 80]);
+    }
+    status.textContent = discreet ? '' : 'Getting your location…';
+    const send = async (coords) => {
+      const r = await fetch('/api/panic', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(coords || {}),
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        status.textContent = data.error || 'Failed';
+        return;
+      }
+      if (discreet) {
+        if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+        showFakeLock();
+      }
+      status.textContent = `Calling you now. Notified ${data.contactsNotified} contact(s).`;
+      if (data.shareUrl) {
+        shareInfo.innerHTML = 'Live location link: <a href="' + data.shareUrl + '" target="_blank">' + data.shareUrl + '</a>';
+        if (useLive) {
+          const tokenMatch = data.shareUrl.match(/\/share\/([a-f0-9]+)/);
+          if (tokenMatch) {
+            shareToken = tokenMatch[1];
+            shareInterval = setInterval(() => pingLocation(shareToken), 30000);
+            pingLocation(shareToken);
+          }
+        }
+      }
+    };
+    if (!navigator.geolocation) return send(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => send({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => send(null),
+      { timeout: 4000 }
+    );
+  });
+</script>
+<%- include('partials/foot') %>

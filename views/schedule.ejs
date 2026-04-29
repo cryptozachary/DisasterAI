@@ -1,0 +1,201 @@
+<%- include('partials/head', { title: edit ? 'Edit schedule' : 'Schedule a rescue' }) %>
+<%- include('partials/nav') %>
+<main class="wrap">
+  <section class="card">
+    <h1><%= edit ? 'Edit scheduled rescue' : 'Schedule a rescue' %></h1>
+    <form id="sched-form" data-edit-id="<%= edit ? edit._id : '' %>">
+      <label>Scenario
+        <select name="scenarioId" required>
+          <% scenarios.forEach(function(s){ %>
+            <option value="<%= s._id %>" <%= (edit && edit.scenarioId.toString() === s._id.toString()) ? 'selected' : '' %>><%= s.name %><%= s.isBuiltin ? '' : ' (custom)' %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label>When (your local time)
+        <input type="datetime-local" name="fireAt" id="fireAt" required <% if (edit) { %>value="<%= new Date(edit.fireAt.getTime() - edit.fireAt.getTimezoneOffset()*60000).toISOString().slice(0,16) %>"<% } %> />
+      </label>
+      <input type="hidden" name="timezoneOffsetMin" id="tzOffset" />
+      <label>Channel
+        <select name="channel">
+          <option value="voice" <%= (edit && edit.channel === 'voice') ? 'selected' : '' %>>Voice call</option>
+          <option value="sms" <%= (edit && edit.channel === 'sms') ? 'selected' : '' %>>Text messages</option>
+          <option value="checkin" <%= (edit && edit.channel === 'checkin') ? 'selected' : '' %>>Silent check-in (SMS quiz)</option>
+        </select>
+      </label>
+      <label>Recurrence
+        <select name="recurrence">
+          <option value="none" <%= !edit || edit.recurrence === 'none' ? 'selected' : '' %>>One-time</option>
+          <option value="daily" <%= edit && edit.recurrence === 'daily' ? 'selected' : '' %>>Daily</option>
+          <option value="weekly" <%= edit && edit.recurrence === 'weekly' ? 'selected' : '' %>>Weekly</option>
+        </select>
+      </label>
+      <label>Stop recurring after (optional)
+        <input type="datetime-local" name="recurrenceEndAt" <% if (edit && edit.recurrenceEndAt) { %>value="<%= new Date(edit.recurrenceEndAt.getTime() - edit.recurrenceEndAt.getTimezoneOffset()*60000).toISOString().slice(0,16) %>"<% } %> />
+      </label>
+      <button class="btn-primary" type="submit"><%= edit ? 'Save changes' : 'Schedule' %></button>
+      <span class="status" id="sched-status"></span>
+    </form>
+  </section>
+
+  <% if (!edit) { %>
+    <section class="card">
+      <h2>Recurring check-ins</h2>
+      <p class="muted">One tap: routine rescues that repeat automatically.</p>
+      <div class="chip-row" id="recur-presets" style="gap:8px">
+        <button type="button" class="chip" data-dow="5" data-hour="22" data-min="0" data-recur="weekly">Fri 10pm · weekly</button>
+        <button type="button" class="chip" data-dow="0" data-hour="21" data-min="0" data-recur="weekly">Sun 9pm · weekly</button>
+        <button type="button" class="chip" data-weekday-hour="8" data-recur="daily">Weekday 8am · daily</button>
+        <button type="button" class="chip" data-hour="22" data-min="0" data-recur="daily">Every 10pm · daily</button>
+      </div>
+      <span class="status" id="recur-status"></span>
+    </section>
+
+    <section class="card">
+      <h2>Paste a calendar event</h2>
+      <p class="muted">Paste the event text or .ics contents and we'll schedule a rescue 20 minutes in.</p>
+      <form id="paste-form">
+        <textarea name="text" rows="4" placeholder="BEGIN:VEVENT... or any block with a date/time" required></textarea>
+        <button class="btn-secondary" type="submit">Find event time</button>
+        <span class="status" id="paste-status"></span>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Upcoming</h2>
+      <% if (!items.length) { %>
+        <div class="empty">
+          <span class="empty-icon">🗓️</span>
+          <p>Nothing scheduled yet — pick a scenario above and a time.</p>
+        </div>
+      <% } else { %>
+        <ul class="list">
+          <% items.forEach(function(s){ %>
+            <li>
+              <div>
+                <strong><%= s.scenarioId ? s.scenarioId.name : 'Scenario' %></strong>
+                <div class="muted"><%= new Date(s.fireAt).toLocaleString() %> · <%= s.channel %><%= s.recurrence !== 'none' ? ' · ' + s.recurrence : '' %></div>
+              </div>
+              <div class="actions">
+                <a class="link-btn" href="/schedule/<%= s._id %>/edit">Edit</a>
+                <button class="link-btn" type="button" data-cancel-sched="<%= s._id %>" data-name="<%= s.scenarioId ? s.scenarioId.name : 'this rescue' %>">Cancel</button>
+              </div>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  <% } %>
+</main>
+<script>
+  document.getElementById('tzOffset').value = new Date().getTimezoneOffset();
+
+  document.getElementById('sched-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd);
+    body.fireAt = new Date(body.fireAt).toISOString();
+    if (body.recurrenceEndAt) body.recurrenceEndAt = new Date(body.recurrenceEndAt).toISOString();
+    const editId = e.target.dataset.editId;
+    const status = document.getElementById('sched-status');
+    status.textContent = 'Saving…';
+    const r = await fetch(editId ? ('/api/schedule/' + editId) : '/api/schedule', {
+      method: editId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json();
+    if (r.ok) window.location.href = '/dashboard';
+    else status.textContent = data.error || 'Failed';
+  });
+
+  function nextOccurrence(btn) {
+    var now = new Date();
+    var d = new Date(now);
+    var hour = parseInt(btn.dataset.hour || '8', 10);
+    var min = parseInt(btn.dataset.min || '0', 10);
+    d.setSeconds(0, 0);
+    if (btn.dataset.weekdayHour !== undefined) {
+      hour = parseInt(btn.dataset.weekdayHour, 10);
+      d.setHours(hour, 0, 0, 0);
+      while (d <= now || d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+      return d;
+    }
+    if (btn.dataset.dow !== undefined) {
+      var targetDow = parseInt(btn.dataset.dow, 10);
+      d.setHours(hour, min, 0, 0);
+      var diff = (targetDow - d.getDay() + 7) % 7;
+      if (diff === 0 && d <= now) diff = 7;
+      d.setDate(d.getDate() + diff);
+      return d;
+    }
+    d.setHours(hour, min, 0, 0);
+    if (d <= now) d.setDate(d.getDate() + 1);
+    return d;
+  }
+
+  var recurPresets = document.getElementById('recur-presets');
+  if (recurPresets) {
+    recurPresets.addEventListener('click', async function (e) {
+      var btn = e.target.closest('.chip');
+      if (!btn) return;
+      var status = document.getElementById('recur-status');
+      var scenarioId = document.querySelector('select[name="scenarioId"]').value;
+      if (!scenarioId) { status.textContent = 'Pick a scenario above first.'; return; }
+      var fireAt = nextOccurrence(btn);
+      status.textContent = 'Scheduling…';
+      var r = await fetch('/api/schedule', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scenarioId: scenarioId,
+          fireAt: fireAt.toISOString(),
+          channel: 'voice',
+          recurrence: btn.dataset.recur,
+          timezoneOffsetMin: new Date().getTimezoneOffset(),
+        }),
+      });
+      var data = await r.json();
+      if (r.ok) { status.textContent = '✓ Scheduled. First: ' + fireAt.toLocaleString(); setTimeout(function(){ window.location.reload(); }, 900); }
+      else status.textContent = data.error || 'Failed';
+    });
+  }
+
+  document.querySelectorAll('[data-cancel-sched]').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      var ok = await window.DA.confirm({
+        title: 'Cancel scheduled rescue?',
+        body: 'Cancel "' + (btn.dataset.name || 'this rescue') + '"?',
+        confirmLabel: 'Cancel rescue',
+        cancelLabel: 'Keep it',
+        danger: true,
+      });
+      if (!ok) return;
+      var r = await fetch('/api/schedule/' + btn.dataset.cancelSched + '/cancel', { method: 'POST' });
+      if (r.ok) { window.DA.toast('Rescue cancelled.'); setTimeout(function(){ location.reload(); }, 600); }
+      else { window.DA.toast('Could not cancel.', { type: 'error' }); }
+    });
+  });
+
+  const pasteForm = document.getElementById('paste-form');
+  if (pasteForm) {
+    pasteForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const status = document.getElementById('paste-status');
+      status.textContent = 'Reading…';
+      const r = await fetch('/api/schedule/parse-calendar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: fd.get('text') }),
+      });
+      const data = await r.json();
+      if (r.ok) {
+        const d = new Date(data.fireAt);
+        const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        document.getElementById('fireAt').value = local;
+        status.textContent = 'Scheduled 20 min after event: ' + d.toLocaleString();
+      } else status.textContent = data.error || 'Could not parse';
+    });
+  }
+</script>
+<%- include('partials/foot') %>

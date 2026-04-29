@@ -1,0 +1,124 @@
+<%- include('partials/head', { title: 'Safety timer' }) %>
+<%- include('partials/nav') %>
+<main class="wrap">
+  <section class="card">
+    <h1>Safety timer</h1>
+    <p class="muted">Before heading into a date, meeting, or unfamiliar situation, set a check-in time. If you don't check in by then, DisasterAI sends a reminder, then calls you, then alerts your trusted contacts.</p>
+    <p class="disclaimer">Not a substitute for 911. In real danger, call 911.</p>
+  </section>
+
+  <% if (active && active.length) { %>
+    <section class="card">
+      <h2>Active</h2>
+      <ul class="list">
+        <% active.forEach(function(t){ %>
+          <li>
+            <div>
+              <strong><%= t.activity %></strong>
+              <div class="muted">
+                Check in by <%= new Date(t.checkInAt).toLocaleString() %>
+                · reminder +<%= t.reminderOffsetMin %>m · call +<%= t.rescueOffsetMin %>m · alert +<%= t.panicOffsetMin %>m
+              </div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn-primary" data-checkin="<%= t._id %>">I'm safe</button>
+              <button class="link-btn" data-cancel="<%= t._id %>">Cancel</button>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  <% } %>
+
+  <section class="card">
+    <h2>Start a timer</h2>
+    <form id="timer-form">
+      <label>Activity
+        <input name="activity" required maxlength="140" placeholder="Date with Alex at The Tavern" />
+      </label>
+      <label>Check in by
+        <input type="datetime-local" name="checkInAt" required />
+      </label>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+        <label>Reminder (+min)
+          <input type="number" name="reminderOffsetMin" min="1" max="120" value="5" />
+        </label>
+        <label>Rescue call (+min)
+          <input type="number" name="rescueOffsetMin" min="2" max="240" value="10" />
+        </label>
+        <label>Alert contacts (+min)
+          <input type="number" name="panicOffsetMin" min="5" max="480" value="20" />
+        </label>
+      </div>
+      <label>Rescue scenario (optional — used if you miss check-in)
+        <select name="scenarioId">
+          <option value="">(auto-pick)</option>
+          <% scenarios.forEach(function(s){ %>
+            <option value="<%= s._id %>"><%= s.name %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label>Notes (optional)
+        <textarea name="notes" rows="2" maxlength="500" placeholder="Meeting someone from a dating app. Address:…"></textarea>
+      </label>
+      <button class="btn-primary" type="submit">Start timer</button>
+      <span class="status" id="timer-status"></span>
+    </form>
+  </section>
+
+  <% if (recent && recent.length) { %>
+    <section class="card">
+      <h2>Recent</h2>
+      <ul class="list">
+        <% recent.forEach(function(t){ %>
+          <li>
+            <div>
+              <strong><%= t.activity %></strong>
+              <div class="muted"><%= new Date(t.checkInAt).toLocaleString() %> · <%= t.status %></div>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  <% } %>
+</main>
+<script>
+  document.getElementById('timer-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd);
+    body.checkInAt = new Date(body.checkInAt).toISOString();
+    const status = document.getElementById('timer-status');
+    status.textContent = 'Saving…';
+    const r = await fetch('/api/safety-timer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json();
+    if (r.ok) { window.location.reload(); }
+    else status.textContent = data.error || 'Failed';
+  });
+  document.querySelectorAll('[data-checkin]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const r = await fetch('/api/safety-timer/' + btn.dataset.checkin + '/check-in', { method: 'POST' });
+      if (r.ok) window.location.reload();
+    });
+  });
+  document.querySelectorAll('[data-cancel]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      var ok = await window.DA.confirm({
+        title: 'Cancel safety timer?',
+        body: 'You won\'t be checked on if you don\'t check in.',
+        confirmLabel: 'Cancel timer',
+        cancelLabel: 'Keep it',
+        danger: true,
+      });
+      if (!ok) return;
+      const r = await fetch('/api/safety-timer/' + btn.dataset.cancel + '/cancel', { method: 'POST' });
+      if (r.ok) { window.DA.toast('Timer cancelled.'); setTimeout(function(){ location.reload(); }, 500); }
+      else { window.DA.toast('Could not cancel.', { type: 'error' }); }
+    });
+  });
+</script>
+<%- include('partials/foot') %>

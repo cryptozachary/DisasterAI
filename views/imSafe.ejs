@@ -1,0 +1,45 @@
+<%- include('partials/head', { title: "I'm safe" }) %>
+<main class="wrap">
+  <section class="card">
+    <h1>Mark yourself safe</h1>
+    <% if (alreadyResolved) { %>
+      <p class="muted">This alert has already been resolved.</p>
+      <p><a href="/dashboard">Back to dashboard →</a></p>
+    <% } else { %>
+      <p>Tapping this will:</p>
+      <ul>
+        <li>Text your trusted contacts that you're safe.</li>
+        <li>End your live-location share.</li>
+        <li>Close out this panic alert.</li>
+      </ul>
+      <button id="confirm" class="btn-primary" style="min-height:56px;font-size:18px">I'm safe — notify my contacts</button>
+      <div id="status" class="status" style="margin-top:12px"></div>
+    <% } %>
+    <p class="disclaimer">If you are NOT safe, <a href="tel:911">call 911</a>.</p>
+  </section>
+</main>
+<script>
+  var btn = document.getElementById('confirm');
+  if (btn) {
+    btn.addEventListener('click', async function () {
+      btn.disabled = true;
+      var status = document.getElementById('status');
+      status.textContent = 'Notifying contacts…';
+      try {
+        var r = await fetch('/im-safe/<%= token %>/confirm', { method: 'POST' });
+        var data = await r.json();
+        if (r.ok && data.ok) {
+          status.textContent = 'Contacts notified. You can close this page.';
+          btn.textContent = 'Done ✓';
+        } else {
+          btn.disabled = false;
+          status.textContent = data.error || 'Failed — try again.';
+        }
+      } catch (e) {
+        btn.disabled = false;
+        status.textContent = 'Network error — try again.';
+      }
+    });
+  }
+</script>
+<%- include('partials/foot') %>

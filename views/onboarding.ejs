@@ -1,0 +1,62 @@
+<%- include('partials/head', { title: 'Welcome' }) %>
+<%- include('partials/nav') %>
+<main class="wrap">
+  <section class="card">
+    <h1>Welcome to DisasterAI</h1>
+    <p class="muted">Three quick steps so you're ready when you need it.</p>
+
+    <ol style="padding-left:18px;line-height:1.9;margin:12px 0 0">
+      <li>
+        <strong>Phone verified</strong>
+        <% if (user.phoneVerified) { %>
+          — ✅ <%= user.phone %>
+        <% } else { %>
+          — <a href="/auth/verify-phone">Verify your phone →</a>
+        <% } %>
+      </li>
+      <li style="margin-top:8px">
+        <strong>Hear what a rescue sounds like</strong>
+        <div class="muted" style="margin:4px 0 10px">
+          We'll call you for ~10 seconds so the ring + voice feel familiar before you need it for real.
+        </div>
+        <button class="btn-primary" id="test-call" style="width:100%;max-width:320px" <%= !user.phoneVerified ? 'disabled' : '' %>>
+          📞 Place test call
+        </button>
+        <span class="status" id="test-status"></span>
+      </li>
+      <li style="margin-top:12px">
+        <strong>Add a trusted contact</strong>
+        <% if ((user.trustedContacts||[]).length) { %>
+          — ✅ <%= user.trustedContacts.length %> added
+          · <a href="/contacts">Manage</a>
+        <% } else { %>
+          — <a href="/contacts">Add one →</a>
+          <div class="muted">Only used in Panic mode. They'll get your location.</div>
+        <% } %>
+      </li>
+    </ol>
+
+    <div class="actions mt-6">
+      <button class="btn-primary" id="finish">I'm set up — go to dashboard</button>
+      <button class="btn-secondary" id="skip" type="button">Finish remaining steps later</button>
+    </div>
+    <p class="muted mt-3" style="font-size:12px">You can always finish setup from the dashboard.</p>
+  </section>
+</main>
+<script>
+  document.getElementById('test-call').addEventListener('click', async () => {
+    const status = document.getElementById('test-status');
+    status.textContent = 'Calling…';
+    if (window.DA && window.DA.buzz) window.DA.buzz(30);
+    const r = await fetch('/api/settings/test-call', { method: 'POST' });
+    const data = await r.json();
+    status.textContent = r.ok ? 'Test call placed. Answer your phone.' : (data.error || 'Failed');
+  });
+  async function finish() {
+    await fetch('/api/onboarding/complete', { method: 'POST' });
+    window.location.href = '/dashboard';
+  }
+  document.getElementById('finish').addEventListener('click', finish);
+  document.getElementById('skip').addEventListener('click', finish);
+</script>
+<%- include('partials/foot') %>

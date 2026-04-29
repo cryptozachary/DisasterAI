@@ -1,0 +1,74 @@
+<header class="nav">
+  <a class="brand" href="/">DisasterAI</a>
+  <% if (user) { %>
+    <div class="mobile-top">
+      <a href="/dashboard" aria-label="Dashboard">Home</a>
+      <a class="panic-link" href="/panic" aria-label="Panic">Panic</a>
+    </div>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/schedule">Schedule</a>
+      <a href="/safety">Safety</a>
+      <a href="/scenarios">Scenarios</a>
+      <a href="/contacts">Contacts</a>
+      <a href="/history">History</a>
+      <a href="/settings">Settings</a>
+      <a class="panic-link" href="/panic">Panic</a>
+      <form method="post" action="/auth/logout" class="inline-form">
+        <button class="link-btn" type="submit">Log out</button>
+      </form>
+    </nav>
+    <button class="nav-burger" id="nav-burger" aria-label="Open menu" aria-expanded="false" aria-controls="nav-drawer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="4" y1="7" x2="20" y2="7"/>
+        <line x1="4" y1="12" x2="20" y2="12"/>
+        <line x1="4" y1="17" x2="20" y2="17"/>
+      </svg>
+    </button>
+  <% } else { %>
+    <nav class="nav-links">
+      <a href="/auth/login">Log in</a>
+      <a class="btn-primary" href="/auth/signup">Sign up</a>
+    </nav>
+  <% } %>
+</header>
+
+<% if (user) { %>
+<div class="nav-drawer" id="nav-drawer" role="dialog" aria-modal="true" aria-label="Menu">
+  <div class="nav-drawer-panel">
+    <button class="nav-drawer-close" id="nav-drawer-close" aria-label="Close menu">×</button>
+    <a href="/dashboard">Dashboard</a>
+    <a href="/schedule">Schedule</a>
+    <a href="/safety">Safety</a>
+    <a href="/scenarios">Scenarios</a>
+    <a href="/contacts">Contacts</a>
+    <a href="/history">History</a>
+    <a href="/settings">Settings</a>
+    <a class="panic-link" href="/panic">Panic</a>
+    <form method="post" action="/auth/logout" class="inline-form">
+      <button class="link-btn" type="submit" style="padding:14px 10px">Log out</button>
+    </form>
+  </div>
+</div>
+<script>
+  (function () {
+    var drawer = document.getElementById('nav-drawer');
+    var open = document.getElementById('nav-burger');
+    var close = document.getElementById('nav-drawer-close');
+    if (!drawer || !open) return;
+    function setOpen(v) {
+      drawer.classList.toggle('open', v);
+      open.setAttribute('aria-expanded', v ? 'true' : 'false');
+      document.body.style.overflow = v ? 'hidden' : '';
+    }
+    open.addEventListener('click', function () { setOpen(true); });
+    close && close.addEventListener('click', function () { setOpen(false); });
+    drawer.addEventListener('click', function (e) { if (e.target === drawer) setOpen(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+  })();
+</script>
+<% } %>
+
+<% if (flash) { %>
+  <div class="flash flash-<%= flash.type %>"><%= flash.message %></div>
+<% } %>

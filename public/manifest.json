@@ -1,0 +1,40 @@
+{
+  "name": "DisasterAI",
+  "short_name": "DisasterAI",
+  "description": "Rescue call on demand.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1115",
+  "theme_color": "#f24e4e",
+  "icons": [
+    { "src": "/public/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/public/icons/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Panic",
+      "short_name": "Panic",
+      "description": "Trigger panic mode immediately.",
+      "url": "/quick-panic",
+      "icons": [{ "src": "/public/icons/icon-panic.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Call me now",
+      "short_name": "Rescue",
+      "description": "Place an immediate rescue call.",
+      "url": "/quick-rescue",
+      "icons": [{ "src": "/public/icons/icon-rescue.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ],
+  "share_target": {
+    "action": "/share-in",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
+}

@@ -1,0 +1,91 @@
+<%- include('partials/head', { title: 'Analytics' }) %>
+<%- include('partials/nav') %>
+<main class="wrap">
+  <section class="card">
+    <h1>Your usage</h1>
+    <% const totalCalls = totals.reduce((sum, t) => sum + t.count, 0); %>
+    <ul class="list">
+      <li>
+        <div><strong>Total rescues</strong></div>
+        <span><%= totalCalls %></span>
+      </li>
+      <% totals.forEach(function(t){ %>
+        <li>
+          <div><span class="muted"><%= t._id %></span></div>
+          <span><%= t.count %><% if (t._id === 'voice') { %> · avg <%= Math.round(t.avgDuration || 0) %>s<% } %></span>
+        </li>
+      <% }) %>
+      <li>
+        <div><strong>Panic triggers</strong></div>
+        <span><%= panicCount %></span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Outcome breakdown</h2>
+    <% if (!outcomes.length) { %>
+      <p class="muted">Tag call outcomes in <a href="/history">history</a> to see patterns.</p>
+    <% } else { %>
+      <% const totalRated = outcomes.reduce((sum, o) => sum + o.count, 0) || 1; %>
+      <ul class="list">
+        <% outcomes.forEach(function(o){ %>
+          <li>
+            <div><strong><%= o._id %></strong></div>
+            <span><%= o.count %> (<%= Math.round(100 * o.count / totalRated) %>%)</span>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <h2>Top scenarios</h2>
+    <% if (!byScenario.length) { %>
+      <p class="muted">No data yet.</p>
+    <% } else { %>
+      <ol class="list">
+        <% byScenario.forEach(function(s){ %>
+          <li>
+            <div><strong><%= s.scenario && s.scenario[0] ? s.scenario[0].name : 'Unknown' %></strong></div>
+            <span><%= s.count %> uses</span>
+          </li>
+        <% }) %>
+      </ol>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <h2>When you use it</h2>
+    <% if (!byHour.length) { %>
+      <p class="muted">Not enough data yet.</p>
+    <% } else { %>
+      <% const maxHour = Math.max(...byHour.map(h => h.count)); %>
+      <div style="display:flex;gap:2px;align-items:flex-end;height:100px;margin-top:10px">
+        <% for (let h = 0; h < 24; h++) {
+             const bucket = byHour.find(x => x._id === h);
+             const count = bucket ? bucket.count : 0;
+             const pct = maxHour ? Math.round(100 * count / maxHour) : 0; %>
+          <div title="<%= h %>:00 — <%= count %>" style="flex:1;background:#f24e4e;height:<%= pct %>%;min-height:1px;opacity:<%= count ? 0.8 : 0.15 %>"></div>
+        <% } %>
+      </div>
+      <div class="muted" style="display:flex;justify-content:space-between;font-size:10px;margin-top:4px"><span>0h</span><span>12h</span><span>23h</span></div>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <h2>Last 30 days</h2>
+    <% if (!byDay.length) { %>
+      <p class="muted">No rescues in the last 30 days.</p>
+    <% } else { %>
+      <% const maxDay = Math.max(...byDay.map(d => d.count)); %>
+      <div style="display:flex;gap:2px;align-items:flex-end;height:80px;margin-top:10px">
+        <% byDay.forEach(function(d){
+             const pct = maxDay ? Math.round(100 * d.count / maxDay) : 0; %>
+          <div title="<%= d._id %> — <%= d.count %>" style="flex:1;background:#4ea8f2;height:<%= pct %>%;min-height:1px"></div>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+</main>
+<%- include('partials/foot') %>

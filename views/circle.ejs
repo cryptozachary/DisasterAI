@@ -1,0 +1,17 @@
+<%- include('partials/head', { title: 'Join trusted circle' }) %>
+<main class="wrap">
+  <section class="card">
+    <h1>DisasterAI trusted circle</h1>
+    <p><strong><%= ownerEmail %></strong> added you as a trusted contact. If they trigger a panic alert, you'll receive an SMS with a live-location link. You can text <code>STATUS</code> to this number any time to check on them.</p>
+    <% if (confirmed) { %>
+      <p class="flash flash-success">You're in. Text STATUS to the DisasterAI number any time.</p>
+      <p class="muted">Text STOP to opt out later.</p>
+    <% } else { %>
+      <form method="post" action="/circle/<%= token %>/confirm">
+        <p>Tap confirm to join. You can leave any time by replying STOP to DisasterAI messages.</p>
+        <button class="btn-primary" type="submit">Join circle</button>
+      </form>
+    <% } %>
+  </section>
+</main>
+<%- include('partials/foot') %>
