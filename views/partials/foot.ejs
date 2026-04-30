@@ -11,7 +11,11 @@
         <span>Schedule</span>
       </a>
       <a href="/panic" class="tab-panic" data-tab="panic" aria-label="Panic">
-        <svg viewBox="0 0 24 24"><path d="M12 2v10"/><circle cx="12" cy="17" r="1.4" fill="currentColor"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M10.3 3.3 1.8 18.3a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3l-8.5-15a2 2 0 0 0-3.4 0Z"/>
+          <line x1="12" y1="9.5" x2="12" y2="13.5"/>
+          <circle cx="12" cy="17" r="1" fill="currentColor"/>
+        </svg>
       </a>
       <a href="/contacts" data-tab="circle">
         <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M15 20c0-2.2 2-4 4.5-4"/></svg>
@@ -78,6 +82,40 @@
       }, ttl);
     };
 
+    // Wrap <details> content so we can animate via grid-template-rows
+    function animateDetails(d) {
+      if (d.dataset.animated) return;
+      d.dataset.animated = '1';
+      var summary = d.querySelector(':scope > summary');
+      if (!summary) return;
+      var wrap = document.createElement('div');
+      wrap.className = 'collapse-wrap';
+      var inner = document.createElement('div');
+      inner.className = 'collapse-inner';
+      var scroll = document.createElement('div');
+      scroll.className = 'collapse-scroll';
+      inner.appendChild(scroll);
+      wrap.appendChild(inner);
+      var n = summary.nextSibling;
+      while (n) {
+        var next = n.nextSibling;
+        scroll.appendChild(n);
+        n = next;
+      }
+      d.appendChild(wrap);
+    }
+    document.querySelectorAll('details').forEach(animateDetails);
+    // In case some details are added later (modals, etc.)
+    new MutationObserver(function (records) {
+      records.forEach(function (r) {
+        r.addedNodes.forEach(function (node) {
+          if (node.nodeType !== 1) return;
+          if (node.tagName === 'DETAILS') animateDetails(node);
+          if (node.querySelectorAll) node.querySelectorAll('details').forEach(animateDetails);
+        });
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+
     // Confirm modal — returns Promise<boolean>
     window.DA.confirm = function (opts) {
       opts = opts || {};
@@ -125,6 +163,8 @@
     };
   })();
 </script>
-<script src="/public/js/app.js"></script>
+<% if (typeof isDev === 'undefined' || !isDev) { %>
+  <script src="/public/js/app.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '' %>"></script>
+<% } %>
 </body>
 </html>

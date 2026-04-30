@@ -1,4 +1,4 @@
-const CACHE = 'disasterai-shell-v2';
+const CACHE = 'disasterai-shell-v3';
 const SHELL = [
   '/public/css/app.css',
   '/public/js/app.js',

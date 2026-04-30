@@ -16,12 +16,13 @@ const voiceTelnyxRoutes = require('./routes/voice-telnyx');
 const smsRoutes = require('./routes/sms');
 const smsTelnyxRoutes = require('./routes/sms-telnyx');
 
+const isDev = process.env.NODE_ENV === 'development';
+const ASSET_VERSION = String(Date.now());
 const app = express();
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
-app.use('/public', express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
@@ -38,31 +39,59 @@ app.use(
 app.use((req, res, next) => {
   res.locals.user = req.session.user || null;
   res.locals.flash = req.session.flash || null;
+  res.locals.isDev = isDev;
+  res.locals.assetVersion = ASSET_VERSION;
   delete req.session.flash;
   next();
 });
 
-app.use('/', webRoutes);
-app.use('/auth', authRoutes);
-app.use('/api', apiRoutes);
-app.use('/voice', voiceRoutes);
-app.use('/voice/telnyx', voiceTelnyxRoutes);
-app.use('/sms', smsRoutes);
-app.use('/sms', smsTelnyxRoutes);
+async function attachVite() {
+  if (!isDev) {
+    app.use('/public', express.static(path.join(__dirname, 'public')));
+    return;
+  }
+  const { createServer: createViteServer } = await import('vite');
+  const chokidar = require('chokidar');
+  const vite = await createViteServer({
+    configFile: path.join(__dirname, 'vite.config.mjs'),
+  });
+  app.use(vite.middlewares);
 
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).render('error', { message: err.message || 'Something went wrong' });
-});
+  const watcher = chokidar.watch(
+    [path.join(__dirname, 'views/**/*.ejs')],
+    { ignoreInitial: true }
+  );
+  watcher.on('change', (file) => {
+    console.log('[vite] reload:', path.relative(__dirname, file));
+    vite.ws.send({ type: 'full-reload', path: '*' });
+  });
+  console.log('[vite] middleware mode active — CSS HMR + EJS full-reload');
+}
 
 const PORT = process.env.PORT || 3000;
 
-db.connect()
-  .then(() => {
+(async () => {
+  try {
+    await db.connect();
+    await attachVite();
+
+    app.use('/', webRoutes);
+    app.use('/auth', authRoutes);
+    app.use('/api', apiRoutes);
+    app.use('/voice', voiceRoutes);
+    app.use('/voice/telnyx', voiceTelnyxRoutes);
+    app.use('/sms', smsRoutes);
+    app.use('/sms', smsTelnyxRoutes);
+
+    app.use((err, req, res, next) => {
+      console.error(err);
+      res.status(500).render('error', { message: err.message || 'Something went wrong' });
+    });
+
     app.listen(PORT, () => console.log(`DisasterAI listening on ${PORT}`));
     startScheduler();
-  })
-  .catch((err) => {
+  } catch (err) {
     console.error('Startup failed:', err);
     process.exit(1);
-  });
+  }
+})();

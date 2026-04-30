@@ -4,7 +4,16 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>DisasterAI — <%= typeof title !== 'undefined' ? title : 'rescue on demand' %></title>
-  <link rel="stylesheet" href="/public/css/app.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" />
+  <% if (typeof isDev !== 'undefined' && isDev) { %>
+    <script>window.__DEV__ = true;</script>
+    <script type="module" src="/@vite/client"></script>
+    <script type="module" src="/public/dev-entry.js"></script>
+  <% } else { %>
+    <link rel="stylesheet" href="/public/css/app.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '' %>" />
+  <% } %>
   <link rel="manifest" href="/public/manifest.json" />
   <meta name="theme-color" content="#f24e4e" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
