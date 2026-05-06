@@ -631,10 +631,11 @@ details[open] > .collapse-wrap > .collapse-inner {
   opacity: 1;
 }
 details > .collapse-wrap > .collapse-inner > .collapse-scroll {
-  max-height: 50vh;
+  max-height: min(40vh, 320px);
   overflow-y: auto;
   overflow-x: hidden;
-  padding-right: 4px;
+  padding-right: 6px;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
